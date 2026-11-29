@@ -5,7 +5,7 @@ import { api, ApiError, type Me } from '../lib/api';
 import { fmt, fmt1 } from '../lib/format';
 import { Icon } from '../components/Icon';
 import { HelpButton } from '../components/HelpButton';
-import { SubStatus } from '../components/Paywall';
+import { SubStatus } from '../components/SubStatus';
 import { Sheet } from '../components/Sheet';
 import { useToast } from '../components/Toasts';
 import { applyTheme, savedTheme, type Theme } from '../lib/theme';

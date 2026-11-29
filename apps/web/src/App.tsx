@@ -5,51 +5,64 @@
  * удаление отправляется через 5 секунд, если не нажали «Вернуть».
  */
 import { can } from './lib/features';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { addDays } from '@bortjournal/core';
 import { api, ApiError, flushOutbox, forgetLocal, fromCache, pendingCount, setOwner, type Drink, type FoodDay, type FoodDraft, draftPending, type Meal, type Me, type Subscription, type TaskFull, type Today as TodayData } from './lib/api';
 import { fmt, fmt1, plural } from './lib/format';
 import { buzz } from './lib/motion';
 import { DrinkForm, MealForm, NumberForm, TaskForm } from './components/Forms';
-import { FoodAi, FoodSearch } from './components/FoodPro';
 import { Icon } from './components/Icon';
 import { LighthouseToggle } from './components/ThemeToggle';
 import { LevelUp, Looks, type LookState } from './components/Looks';
 import { applyLook } from './lib/look';
-import { Paywall } from './components/Paywall';
 import { Sheet } from './components/Sheet';
 import { useToast } from './components/Toasts';
 import type { Mark } from './components/Timeline';
 import { Food } from './screens/Food';
-import { Login } from './screens/Login';
 import { InstallHelp, More, SettingsForm } from './screens/More';
-import { Onboarding } from './screens/Onboarding';
 import { Plans } from './screens/Plans';
-import { Goal } from './screens/Goal';
-import { Gym } from './screens/Gym';
-import { Budget } from './screens/Budget';
-import { Books } from './screens/Books';
-import { Study } from './screens/Study';
-import { Profile } from './screens/Profile';
 import { takeAuthResult } from './lib/oauth';
 import { Reminders } from './components/Reminders';
 import { VoiceCapture } from './components/Voice';
 import { AiConsent } from './components/AiConsent';
 import { FeedbackForm } from './components/Feedback';
 import { WhatsNew, shouldShowWhatsNew } from './components/WhatsNew';
-import { WeekRecap } from './components/WeekRecap';
 import { Boundary } from './components/Boundary';
 import { DemoBanner } from './components/DemoBanner';
 import { Tour } from './components/Tour';
 import { TourStart } from './components/HelpButton';
 import { isTour, tourKey, tourSteps, type TourId } from './components/tours';
 import { setSex } from './lib/gender';
-import { Admin } from './screens/Admin';
 import { ResetPassword } from './screens/Reset';
-import { Stats, type StatsTab } from './screens/Stats';
+import type { StatsTab } from './screens/Stats';
 import { TodayWide } from './screens/TodayWide';
 import { useWide } from './lib/wide';
 import { applyTheme, type Theme } from './lib/theme';
+// стили отложенных экранов — в общем файле и на прежнем месте каскада (до app.css), чтобы ничего не сдвинулось
+import './styles/onboarding.css';
+import './styles/stats2.css';
+
+// тяжёлые экраны и листы — отдельными кусками: стартовый JS — только «Сегодня», «Планы», «Еда», «Ещё»
+const Login = lazy(() => import('./screens/Login').then(m => ({ default: m.Login })));
+const Onboarding = lazy(() => import('./screens/Onboarding').then(m => ({ default: m.Onboarding })));
+const Stats = lazy(() => import('./screens/Stats').then(m => ({ default: m.Stats })));
+const Study = lazy(() => import('./screens/Study').then(m => ({ default: m.Study })));
+const Gym = lazy(() => import('./screens/Gym').then(m => ({ default: m.Gym })));
+const Books = lazy(() => import('./screens/Books').then(m => ({ default: m.Books })));
+const Budget = lazy(() => import('./screens/Budget').then(m => ({ default: m.Budget })));
+const Goal = lazy(() => import('./screens/Goal').then(m => ({ default: m.Goal })));
+const Profile = lazy(() => import('./screens/Profile').then(m => ({ default: m.Profile })));
+const Admin = lazy(() => import('./screens/Admin').then(m => ({ default: m.Admin })));
+const Paywall = lazy(() => import('./components/Paywall').then(m => ({ default: m.Paywall })));
+const WeekRecap = lazy(() => import('./components/WeekRecap').then(m => ({ default: m.WeekRecap })));
+const FoodAi = lazy(() => import('./components/FoodPro').then(m => ({ default: m.FoodAi })));
+const FoodSearch = lazy(() => import('./components/FoodPro').then(m => ({ default: m.FoodSearch })));
+// на этом устройстве ещё никто не входил — скорее всего, будет вход: кусок входа качаем сразу, вместе с /api/me
+try { if (!localStorage.getItem('bj-owner')) void import('./screens/Login'); } catch { /* приватный режим */ }
+// когда всё показано и браузер свободен — подтягиваем остальные экраны, чтобы переход был мгновенным
+const warmUp = () => { for (const f of [() => import('./screens/Stats'), () => import('./screens/Study'), () => import('./screens/Gym'), () => import('./screens/Books'), () => import('./screens/Budget'), () => import('./screens/Goal'), () => import('./screens/Profile'), () => import('./components/Paywall'), () => import('./components/FoodPro'), () => import('./components/WeekRecap')]) void f().catch(() => {}); };
+/** пока кусок экрана грузится — спокойный пустой фон того же цвета, без мигания */
+const Wait = ({ children }: { children: ReactNode }) => <Suspense fallback={<div className="lazy-wait" aria-busy="true" />}>{children}</Suspense>;
 
 const TABS: Array<[string, string, string]> = [['today', 'today', 'Сегодня'], ['plans', 'plans', 'Планы'], ['add', 'plus', 'Записать'], ['food', 'food', 'Еда'], ['more', 'more', 'Ещё']];
 /** ссылка из напоминания «Фото разобрано»: #food?draft=<id> */
@@ -215,7 +228,7 @@ export function App() {
   // при открытии — не пришёл ли новый уровень, пока человека не было (демо и анкету не трогаем)
   useEffect(() => { if (!ready || !me || me.demo) return; const t = setTimeout(() => void checkLevelRef.current(), 2500); return () => clearTimeout(t); }, [ready, me?.username]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // записал на телефоне — видно на компьютере: перечитываем, когда окно снова на виду, и раз в 15 секунд.
+  // записал на телефоне — видно на компьютере: перечитываем, когда окно снова на виду, и раз в минуту — «сегодня».
   // Пока висит отложенное удаление, не трогаем — иначе удалённое вернётся на экран до отправки.
   const sync = useRef(refresh); sync.current = refresh;
   // записи без сети: сколько ждут отправки; отправились — перечитываем экран
@@ -233,13 +246,21 @@ export function App() {
     addEventListener('bj-outbox', onBox); addEventListener('bj-synced', onSync); addEventListener('bj-paywall', onPay); void flushOutbox();
     return () => { removeEventListener('bj-outbox', onBox); removeEventListener('bj-synced', onSync); removeEventListener('bj-paywall', onPay); removeEventListener('bj-consent', onConsent); removeEventListener('storage', onStore); };
   }, [toast]);
+  // остальные экраны — заранее, когда журнал уже показан и браузер свободен
+  useEffect(() => { if (!ready) return; const t = setTimeout(() => { if ('requestIdleCallback' in window) requestIdleCallback(warmUp, { timeout: 5000 }); else warmUp(); }, 4000); return () => clearTimeout(t); }, [ready]);
+  const loadDayRef = useRef(loadDay); loadDayRef.current = loadDay;
   useEffect(() => {
     if (!me) return;
     // кто вошёл и подписка меняются редко — /api/me не чаще раза в 3 минуты
-    const tick = () => { if (document.visibilityState === 'visible' && !pending.current.size) { void flushOutbox(); sync.current(); if (Date.now() - meAt.current > 3 * 60e3) loadMe(); } };
-    const id = setInterval(tick, 15000);
-    document.addEventListener('visibilitychange', tick); addEventListener('focus', tick);
-    return () => { clearInterval(id); document.removeEventListener('visibilitychange', tick); removeEventListener('focus', tick); };
+    const meIfOld = () => { if (Date.now() - meAt.current > 3 * 60e3) loadMe(); };
+    // вернулись в окно — перечитываем всё сразу (focus и visibilitychange приходят парой — второй раз не шлём)
+    let shown = 0;
+    const back = () => { if (document.visibilityState !== 'visible' || pending.current.size || Date.now() - shown < 2000) return; shown = Date.now(); void flushOutbox(); sync.current(); meIfOld(); };
+    // окно на виду и в фокусе — раз в минуту только «сегодня»; списки «Планов» и «Еды» — по возвращению и после действий
+    const tick = () => { if (document.visibilityState !== 'visible' || !document.hasFocus() || pending.current.size) return; void flushOutbox(); if (todayRef.current) void loadDayRef.current(todayRef.current); meIfOld(); };
+    const id = setInterval(tick, 60e3);
+    document.addEventListener('visibilitychange', back); addEventListener('focus', back);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', back); removeEventListener('focus', back); };
   }, [me?.username]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // фото еды в фоне: черновики приёма. Пока что-то разбирается — спрашиваем чаще; разобралось — сообщаем внутри журнала
@@ -259,7 +280,8 @@ export function App() {
   }, [me?.username, sub.pro, sub.plan]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { void loadDrafts(); const on = () => { void loadDrafts(); }; addEventListener('bj-drafts', on); addEventListener('focus', on); return () => { removeEventListener('bj-drafts', on); removeEventListener('focus', on); }; }, [loadDrafts]);
   const draftsBusy = drafts.some(draftPending);
-  useEffect(() => { const id = setInterval(() => { if (document.visibilityState === 'visible') void loadDrafts(); }, draftsBusy ? 4000 : 15000); return () => clearInterval(id); }, [draftsBusy, loadDrafts]);
+  // по таймеру — только пока что-то разбирается; новые черновики приходят событием bj-drafts и при возвращении в окно
+  useEffect(() => { if (!draftsBusy) return; const id = setInterval(() => { if (document.visibilityState === 'visible') void loadDrafts(); }, 4000); return () => clearInterval(id); }, [draftsBusy, loadDrafts]);
 
   useEffect(() => {
     if (!wide) return;
@@ -379,13 +401,13 @@ export function App() {
 
   if (resetToken) return <ResetPassword token={resetToken} onDone={async () => { setResetToken(''); await loadMe(); setDays({}); loadDay(); }} />;
   if (me === undefined) return <div className="app" />;
-  if (me === null) return <Login onDone={loadMe} />;
+  if (me === null) return <Suspense fallback={<div className="app" />}><Login onDone={loadMe} /></Suspense>;
   if ((!me.profile?.heightCm && me.profile?.settings?.onboarded !== true) || redo) {
     const p = me.profile, w = data?.parts.body?.weight?.kg ?? p?.startWeightKg;
     // повтор анкеты: прошлые ответы — тело из профиля, цели, разделы, имя и напоминания из настроек
     const planned = String((p as { plannedSteps?: number } | null)?.plannedSteps ?? '');
     const initial = p?.heightCm ? { name: String(p.settings?.name ?? ''), sex: (p.sex === 'f' ? 'f' : 'm') as 'm' | 'f', age: p.age ? String(p.age) : '', height: String(p.heightCm), weight: w ? String(w).replace('.', ',') : '', goal: (p.goal ?? 'maintain') as 'lose' | 'maintain' | 'gain', pace: (p.pace ?? 'mid') as 'soft' | 'mid' | 'hard', target: p.targetKg ? String(p.targetKg).replace('.', ',') : '', ...(['3000', '6000', '9000', '12000'].includes(planned) ? { steps: planned } : {}) } : undefined;
-    return <Onboarding initial={initial} settings={redo ? p?.settings : undefined} onCancel={redo ? () => setRedo(false) : undefined} onDone={async () => { if (!redo) store(`lumi.tour.${me.username}.fresh`, '1'); setRedo(false); setTab('today'); await loadMe(); setDays({}); loadDay(); }} />;
+    return <Suspense fallback={<div className="app" />}><Onboarding initial={initial} settings={redo ? p?.settings : undefined} onCancel={redo ? () => setRedo(false) : undefined} onDone={async () => { if (!redo) store(`lumi.tour.${me.username}.fresh`, '1'); setRedo(false); setTab('today'); await loadMe(); setDays({}); loadDay(); }} /></Suspense>;
   }
 
   // «Ещё»: короткая живая сводка каждого раздела вместо «открыть»
@@ -442,52 +464,52 @@ export function App() {
         </Boundary>
       </section>
       <section className="screen" data-pos={pos('study')} aria-hidden={tab !== 'study'} inert={tab !== 'study'}>
-        <Boundary name="study" onFeedback={() => open({ kind: 'feedback' })}>
-        {tab === 'study' && <Study wide={wide} version={version} tab={studyTab} quick={quick?.tab === 'study' ? quick.t : undefined} onBack={() => setTab(back)} onChanged={() => { setStill(true); if (day) loadDay(day); setTimeout(checkAwards, 600); }} />}
+        <Boundary name="study" onFeedback={() => open({ kind: 'feedback' })}><Wait>
+        {tab === 'study' && <Study wide={wide} version={version} tab={studyTab} quick={quick?.tab === 'study' ? quick.t : undefined} onBack={() => setTab(back)} onChanged={() => { setStill(true); if (day) loadDay(day); setTimeout(checkAwards, 600); }} />}</Wait>
         </Boundary>
       </section>
       <section className="screen" data-pos={pos('gym')} aria-hidden={tab !== 'gym'} inert={tab !== 'gym'}>
-        <Boundary name="gym" onFeedback={() => open({ kind: 'feedback' })}>
-        {tab === 'gym' && <Gym wide={wide} version={version} quick={quick?.tab === 'gym' ? quick.t : undefined} restSec={Number(me.profile?.settings?.rest) || 90} onBack={() => setTab(back)} onChanged={() => { setStill(true); if (day) loadDay(day); setTimeout(checkAwards, 600); }} />}
+        <Boundary name="gym" onFeedback={() => open({ kind: 'feedback' })}><Wait>
+        {tab === 'gym' && <Gym wide={wide} version={version} quick={quick?.tab === 'gym' ? quick.t : undefined} restSec={Number(me.profile?.settings?.rest) || 90} onBack={() => setTab(back)} onChanged={() => { setStill(true); if (day) loadDay(day); setTimeout(checkAwards, 600); }} />}</Wait>
         </Boundary>
       </section>
       <section className="screen" data-pos={pos('budget')} aria-hidden={tab !== 'budget'} inert={tab !== 'budget'}>
-        <Boundary name="budget" onFeedback={() => open({ kind: 'feedback' })}>
-        {tab === 'budget' && <Budget wide={wide} version={version} quick={quick?.tab === 'budget' ? quick.t : undefined} onBack={() => setTab(back)} onChanged={() => { setStill(true); if (day) loadDay(day); }} />}
+        <Boundary name="budget" onFeedback={() => open({ kind: 'feedback' })}><Wait>
+        {tab === 'budget' && <Budget wide={wide} version={version} quick={quick?.tab === 'budget' ? quick.t : undefined} onBack={() => setTab(back)} onChanged={() => { setStill(true); if (day) loadDay(day); }} />}</Wait>
         </Boundary>
       </section>
       <section className="screen" data-pos={pos('books')} aria-hidden={tab !== 'books'} inert={tab !== 'books'}>
-        <Boundary name="books" onFeedback={() => open({ kind: 'feedback' })}>
-        {tab === 'books' && <Books wide={wide} version={version} quick={quick?.tab === 'books' ? quick.t : undefined} onBack={() => setTab(back)} onChanged={() => { setStill(true); if (day) loadDay(day); setTimeout(checkAwards, 600); }} />}
+        <Boundary name="books" onFeedback={() => open({ kind: 'feedback' })}><Wait>
+        {tab === 'books' && <Books wide={wide} version={version} quick={quick?.tab === 'books' ? quick.t : undefined} onBack={() => setTab(back)} onChanged={() => { setStill(true); if (day) loadDay(day); setTimeout(checkAwards, 600); }} />}</Wait>
         </Boundary>
       </section>
       <section className="screen" data-pos={pos('goal')} aria-hidden={tab !== 'goal'} inert={tab !== 'goal'}>
-        <Boundary name="goal" onFeedback={() => open({ kind: 'feedback' })}>
-        {tab === 'goal' && <Goal wide={wide} onBack={() => setTab(back)} onWeigh={() => open({ kind: 'weight' })} onRedo={() => setRedo(true)} onChanged={() => { setDays({}); if (day) loadDay(day); }} />}
+        <Boundary name="goal" onFeedback={() => open({ kind: 'feedback' })}><Wait>
+        {tab === 'goal' && <Goal wide={wide} onBack={() => setTab(back)} onWeigh={() => open({ kind: 'weight' })} onRedo={() => setRedo(true)} onChanged={() => { setDays({}); if (day) loadDay(day); }} />}</Wait>
         </Boundary>
       </section>
       <section className="screen" data-pos={pos('stats')} aria-hidden={tab !== 'stats'} inert={tab !== 'stats'}>
-        <Boundary name="stats" onFeedback={() => open({ kind: 'feedback' })}>
-        {tab === 'stats' && <Stats wide={wide} tab={statsTab} has={f => can(sub, f)} onBack={() => setTab(back)} onOpenDay={d => { setStill(false); setDay(today && d > today ? today : d); go('today'); }} />}
+        <Boundary name="stats" onFeedback={() => open({ kind: 'feedback' })}><Wait>
+        {tab === 'stats' && <Stats wide={wide} tab={statsTab} has={f => can(sub, f)} onBack={() => setTab(back)} onOpenDay={d => { setStill(false); setDay(today && d > today ? today : d); go('today'); }} />}</Wait>
         </Boundary>
       </section>
       <section className="screen" data-pos={pos('profile')} aria-hidden={tab !== 'profile'} inert={tab !== 'profile'}>
-        <Boundary name="profile" onFeedback={() => open({ kind: 'feedback' })}>
+        <Boundary name="profile" onFeedback={() => open({ kind: 'feedback' })}><Wait>
         {tab === 'profile' && <Profile me={me} wide={wide} onBack={() => setTab(back)} onSaved={st => { setMe(m => m && m.profile ? { ...m, profile: { ...m.profile, settings: st } } : m); setDays({}); if (day) loadDay(day); }}
           onRedo={() => setRedo(true)} onFeedback={() => open({ kind: 'feedback' })} onReminders={() => open({ kind: 'reminders' })} onPaywall={() => open({ kind: 'paywall' })} onLogout={logout}
-          onDeleted={() => { toast('Аккаунт удалён'); setMe(null); setDays({}); setDay(null); setToday(null); setTab('today'); }} />}
+          onDeleted={() => { toast('Аккаунт удалён'); setMe(null); setDays({}); setDay(null); setToday(null); setTab('today'); }} />}</Wait>
         </Boundary>
       </section>
       <section className="screen" data-pos={pos('settings')} aria-hidden={tab !== 'settings'} inert={tab !== 'settings'}>
-        <Boundary name="settings" onFeedback={() => open({ kind: 'feedback' })}>
+        <Boundary name="settings" onFeedback={() => open({ kind: 'feedback' })}><Wait>
         {tab === 'settings' && <Profile part="settings" me={me} wide={wide} onBack={() => setTab(back)} onSaved={st => { setMe(m => m && m.profile ? { ...m, profile: { ...m.profile, settings: st } } : m); setDays({}); if (day) loadDay(day); }}
           onRedo={() => setRedo(true)} onFeedback={() => open({ kind: 'feedback' })} onReminders={() => open({ kind: 'reminders' })} onPaywall={() => open({ kind: 'paywall' })} onLogout={logout}
-          onDeleted={() => { toast('Аккаунт удалён'); setMe(null); setDays({}); setDay(null); setToday(null); setTab('today'); }} />}
+          onDeleted={() => { toast('Аккаунт удалён'); setMe(null); setDays({}); setDay(null); setToday(null); setTab('today'); }} />}</Wait>
         </Boundary>
       </section>
       <section className="screen" data-pos={pos('admin')} aria-hidden={tab !== 'admin'} inert={tab !== 'admin'}>
-        <Boundary name="admin" onFeedback={() => open({ kind: 'feedback' })}>
-        {tab === 'admin' && me.admin && <Admin wide={wide} onBack={() => setTab(back)} />}
+        <Boundary name="admin" onFeedback={() => open({ kind: 'feedback' })}><Wait>
+        {tab === 'admin' && me.admin && <Admin wide={wide} onBack={() => setTab(back)} />}</Wait>
         </Boundary>
       </section>
       <section className="screen" data-pos={pos('more')} aria-hidden={tab !== 'more'} inert={tab !== 'more'}>
@@ -556,7 +578,7 @@ export function App() {
       {sheet.kind === 'steps' && day && <NumberForm kind="steps" day={day} value={body?.steps || null} onDone={v => { patch(t => { if (t.parts.body) t.parts.body.steps = v ?? 0; return t; }); done(); }} />}
       {sheet.kind === 'weight' && day && <NumberForm kind="weight" day={day} value={body?.weight?.today ? body.weight.kg : null} onDone={v => { patch(t => { if (t.parts.body && v) t.parts.body.weight = { kg: v, day, today: true }; return t; }); done(); }} />}
       {sheet.kind === 'task' && <TaskForm key={sheet.task?.id ?? `new-${sheet.day}`} day={sheet.day} task={sheet.task} plans={can(sub, 'plans')} onDone={done} />}
-      {sheet.kind === 'paywall' && <Paywall sub={sub} focus={sheet.focus} onChange={setSub} onClose={close} />}
+      {sheet.kind === 'paywall' && <Wait><Paywall sub={sub} focus={sheet.focus} onChange={setSub} onClose={close} /></Wait>}
       {sheet.kind === 'settings' && <SettingsForm me={me} onDone={s => { setMe(m => m && m.profile ? { ...m, profile: { ...m.profile, settings: s } } : m); done(); setDays({}); }} onRedo={() => { close(); setRedo(true); }} />}
       {sheet.kind === 'install' && <InstallHelp />}
       {sheet.kind === 'reminders' && <Reminders onInstall={() => open({ kind: 'install' })} />}
@@ -565,11 +587,11 @@ export function App() {
       {sheet.kind === 'whatsnew' && <WhatsNew />}
       {sheet.kind === 'looks' && <Looks onSaved={look => setMe(m => m && m.profile ? { ...m, profile: { ...m.profile, settings: { ...m.profile.settings, look } } } : m)} />}
       {sheet.kind === 'levelup' && <LevelUp state={sheet.state} onDone={close} />}
-      {sheet.kind === 'week' && <WeekRecap end={sheet.end} />}
+      {sheet.kind === 'week' && <Wait><WeekRecap end={sheet.end} /></Wait>}
       {sheet.kind === 'voice' && <VoiceCapture onDone={() => { setVersion(v => v + 1); if (day) loadDay(day); }} />}
-      {sheet.kind === 'search' && day && <FoodSearch day={sheet.day ?? day} time={sheet.at} onDone={done} />}
-      {sheet.kind === 'ai' && day && <FoodAi key={sheet.mode} day={sheet.day ?? day} time={sheet.at} mode={sheet.mode} onDone={done} />}
-      {sheet.kind === 'draft' && day && <FoodAi key={sheet.id} day={day} mode="photo" draftId={sheet.id} onDone={done} />}
+      {sheet.kind === 'search' && day && <Wait><FoodSearch day={sheet.day ?? day} time={sheet.at} onDone={done} /></Wait>}
+      {sheet.kind === 'ai' && day && <Wait><FoodAi key={sheet.mode} day={sheet.day ?? day} time={sheet.at} mode={sheet.mode} onDone={done} /></Wait>}
+      {sheet.kind === 'draft' && day && <Wait><FoodAi key={sheet.id} day={day} mode="photo" draftId={sheet.id} onDone={done} /></Wait>}
       </Boundary>
     </Sheet>
     {tour && <Tour key={tour} steps={tourSteps(tour, { demo: !!me.demo, wide })} onClose={() => setTour(null)} />}

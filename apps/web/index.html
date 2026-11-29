@@ -27,9 +27,8 @@
 <meta property="og:locale" content="ru_RU">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://lumi-journal.com/">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&family=Onest:wght@400;500;600;700&family=Playfair+Display:wght@500;600&display=swap">
+<!-- шрифты свои (src/styles/fonts.css) и без preload: на 3G он отнимал полосу у JS и CSS (замер: LCP хуже на 0,3–0,4 с); первая карточка логотипа на входе — первой из картинок -->
+<link rel="preload" as="image" href="/lumi/logo/1-400.webp?v=up" imagesrcset="/lumi/logo/1-240.webp?v=up 240w, /lumi/logo/1-400.webp?v=up 400w, /lumi/logo/1.webp?v=up 612w" imagesizes="(max-width: 899px) 88px, max(150px, min(440px, 30vh, calc((57vw - 54px) * 0.225)))" fetchpriority="high">
 </head>
 <body>
 <div id="root"></div>

@@ -8,6 +8,7 @@ import { api, ApiError, type Drink, type Goal, type Meal, type TaskFull } from '
 import { fmt } from '../lib/format';
 import { buzz } from '../lib/motion';
 import { useToast } from './Toasts';
+import { Icon } from './Icon';
 
 const SLOTS: Array<[string, string]> = [['breakfast', 'Завтрак'], ['lunch', 'Обед'], ['dinner', 'Ужин'], ['snack', 'Перекус']];
 const guessSlot = (t: string) => { const h = +t.slice(0, 2); return h >= 5 && h < 11 ? 'breakfast' : h >= 11 && h < 16 ? 'lunch' : h >= 18 && h < 22 ? 'dinner' : 'snack'; };
@@ -108,6 +109,8 @@ export function TaskForm({ day, task, plans = false, onDone }: { day: string | n
     if (plans && task && !task.seriesId && rep.kind) return run(async () => { await api(`/api/plans/series`, { method: 'POST', body: repBody() }); await api(`/api/plans/tasks/${task.id}`, { method: 'DELETE' }); }, 'Теперь задача повторяется');
     return run(() => task ? api(`/api/plans/tasks/${task.id}`, { method: 'PUT', body }) : api('/api/plans/tasks', { method: 'POST', body }), task ? 'Сохранено' : 'Задача добавлена');
   };
+  const [subTitle, setSubTitle] = useState('');
+  const addSub = () => { const t = subTitle.trim(); if (!t || !task) return; void run(() => api('/api/plans/tasks', { method: 'POST', body: { title: t, parentId: task.id } }), 'Подзадача добавлена'); };
   const goalName = (g: Goal) => `${PERIOD_NAMES[g.period]}: ${g.title}`;
   return <form className="form" onSubmit={e => { e.preventDefault(); if (rep.kind === 'days' && !rep.days.length) return; submit(); }}>
     <input id="task-title" className="in" value={v.title} onChange={e => setV(x => ({ ...x, title: e.target.value }))} placeholder="Что нужно сделать?" required autoComplete="off" />
@@ -125,6 +128,12 @@ export function TaskForm({ day, task, plans = false, onDone }: { day: string | n
       {series && <small className="hint" style={{ textAlign: 'left' }}>Название, время, важность и повтор меняются у всех будущих задач этой серии. Заметка и цель — только у этой.</small>}
     </div>}
     <label className="fld"><span>Заметка</span><textarea className="in" rows={2} value={v.note} onChange={e => setV(x => ({ ...x, note: e.target.value }))} placeholder="Детали, ссылки" /></label>
+    {/* подзадача — отсюда: на телефоне «+» в строке задачи скрыт (наведения нет, кнопка мешала времени) */}
+    {task && !task.done && <div className="fld"><span>Подзадача</span><div className="sub-form task-sub">
+      <input className="in" value={subTitle} onChange={e => setSubTitle(e.target.value)} placeholder="Добавить шаг к этой задаче" aria-label={`Новая подзадача к «${task.title}»`} autoComplete="off"
+        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addSub(); } }} />
+      <button type="button" className="primary" disabled={!subTitle.trim() || busy} onClick={addSub} aria-label="Добавить подзадачу"><Icon name="plus" /></button>
+    </div></div>}
     <div className="row-btns">
       {task && <button type="button" className="danger" onClick={() => run(() => api(`/api/plans/tasks/${task.id}`, { method: 'DELETE' }), 'Задача удалена')}>{task.seriesId ? 'Удалить только эту' : 'Удалить'}</button>}
       <button className="primary" disabled={busy}>{task ? 'Сохранить' : 'Добавить'}</button>

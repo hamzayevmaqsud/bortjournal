@@ -9,7 +9,7 @@ import { api, ApiError, forgetLocal, type Me } from '../lib/api';
 import { fmt } from '../lib/format';
 import { Icon } from '../components/Icon';
 import { HelpButton } from '../components/HelpButton';
-import { SubStatus } from '../components/Paywall';
+import { SubStatus } from '../components/SubStatus';
 import { Sheet } from '../components/Sheet';
 import { useToast } from '../components/Toasts';
 import { PasswordForm, ThemePick } from './More';

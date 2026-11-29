@@ -122,7 +122,7 @@ svg{display:block}
 .task .tt::after{content:"";position:absolute;left:0;top:52%;height:2px;width:0;background:var(--text-3);transition:width .35s var(--ease)}
 .task.done .tt{color:var(--text-3)}
 .task.done .tt::after{width:100%}
-.task .meta{font-size:12px;color:var(--text-2);font-variant-numeric:tabular-nums}
+.task .meta{font-size:12px;color:var(--text-2);font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
 .task .prio{color:var(--orange);font-weight:800;margin-right:4px}
 .task .rep{width:13px;height:13px;color:var(--text-3);display:inline-block;vertical-align:-2px;margin-left:6px}
 
@@ -2290,10 +2290,14 @@ input::placeholder,textarea::placeholder{color:var(--text-3);font-style:italic;o
 .task:hover .sub-add,.sub-add:focus-visible{opacity:1}
 .sub-add:hover{background:var(--track);color:var(--text)}
 .sub-add .ic{width:16px;height:16px}
-@media (hover:none){.sub-add{opacity:.6}}
+/* телефон: наведения нет — «+» не висит в каждой строке и не сжимает время; подзадача — из листа задачи */
+@media (hover:none){.sub-add{display:none}}
 .sub-form{display:flex;gap:8px;margin-left:calc(var(--d,1) * 26px)}
 .sub-form .in{flex:1;min-height:42px}
 .sub-form .primary{width:42px;min-height:42px;padding:0;display:grid;place-items:center}
+.sub-form.task-sub{margin-left:0}
+/* пока грузится кусок отложенного экрана или листа — пустое место цвета фона, без спиннера и мигания */
+.lazy-wait{min-height:40vh}
 /* «Планы» → «Задачи»: на телефоне одна лента, на компьютере две колонки — день (задачи, привычки) и остальное */
 .plans-cols,.plans-left,.plans-right{display:contents}
 .app.wide .plans-page>.plans-cols{grid-column:1/-1;display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start}

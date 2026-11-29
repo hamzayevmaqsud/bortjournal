@@ -33,8 +33,14 @@ import { MODULES_LIST } from './modules/index.js';
 import { idempotency } from './core/schema.js';
 
 const WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url));
-const CSP = ["default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", "font-src 'self' https://fonts.gstatic.com",
+const CSP = ["default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "font-src 'self'",
   "img-src 'self' data: blob:", "connect-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"].join('; ');
+// картинки входа, превью ссылки и значки меняются редко (новые — под новым ?v= или именем): месяц из кэша, потом ещё сутки — старая, пока качается новая
+const LONG = 'public, max-age=2592000, stale-while-revalidate=86400';
+const longCached = (f: string) => f.includes('/lumi/') || /\/(og\.jpg|favicon\.svg|apple-touch-icon\.png|icon-\d+\.png)$/.test(f);
+// честная 404 для файлов, которых нет: поисковик и браузер не получают вместо них страницу приложения
+const NOT_FOUND_PAGE = '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Страница не найдена — Lumi</title><link rel="stylesheet" href="/legal.css"></head>'
+  + '<body><main><a class="back" href="/">← Lumi</a><h1>Страница не найдена</h1><p class="muted">Такой страницы нет — возможно, ссылка устарела или в ней опечатка.</p><p><a href="/">Открыть Lumi</a></p></main></body></html>';
 // принимаем только свои адреса: защита от подмены Host (DNS rebinding)
 const hostOk = (host = '') => { const h = host.replace(/:\d+$/, '').toLowerCase(); return h === 'localhost' || h === '127.0.0.1' || h.endsWith('.ts.net') || (process.env.ALLOWED_HOSTS ?? '').split(',').map(s => s.trim()).includes(h); };
 
@@ -46,7 +52,9 @@ export async function buildApp({ db, serveWeb = fs.existsSync(WEB_DIST) }: { db:
 
   app.addHook('onRequest', async (req, reply) => {
     if (!hostOk(req.headers.host)) return reply.code(421).send({ error: 'Неизвестный адрес.' });
-    reply.header('X-Content-Type-Options', 'nosniff').header('Referrer-Policy', 'no-referrer').header('X-Frame-Options', 'DENY');
+    reply.header('X-Content-Type-Options', 'nosniff').header('Referrer-Policy', 'no-referrer').header('X-Frame-Options', 'DENY')
+      // камера и микрофон — фото еды и голос, только у себя; местоположение не нужно
+      .header('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=()');
   });
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof HttpError) return reply.code(err.status).send({ error: err.message });
@@ -95,13 +103,21 @@ export async function buildApp({ db, serveWeb = fs.existsSync(WEB_DIST) }: { db:
   if (serveWeb) {
     // карты исходников (если остались от старой сборки) не раздаём
     app.addHook('onRequest', async (req, reply) => { if (/\.map(\?|$)/.test(req.url) && !req.url.startsWith('/api/')) return reply.code(404).send({ error: 'Нет такого файла.' }); });
-    await app.register(fastifyStatic, { root: WEB_DIST, setHeaders: (res, file) => {
+    await app.register(fastifyStatic, { root: WEB_DIST, setHeaders: (res, path) => {
+      const file = path.replace(/\\/g, '/');
       if (file.endsWith('.html')) { res.header('Content-Security-Policy', CSP); res.header('Cache-Control', 'no-cache'); }
       else if (file.endsWith('sw.js') || file.endsWith('.webmanifest')) res.header('Cache-Control', 'no-cache');
       else if (file.includes('/assets/')) res.header('Cache-Control', 'public, max-age=31536000, immutable');
+      else if (longCached(file)) res.header('Cache-Control', LONG);
     } });
-    // приложение одностраничное: неизвестный путь вне /api — это экран фронта
-    app.setNotFoundHandler((req, reply) => req.url.startsWith('/api/') ? reply.code(404).send({ error: 'Нет такого метода.' }) : reply.header('Content-Security-Policy', CSP).header('Cache-Control', 'no-cache').sendFile('index.html'));
+    // приложение одностраничное: путь без расширения (/, /m, ссылки с #…) — экран фронта;
+    // файл, которого нет (с расширением), и любой не-GET — честная 404; неизвестный /api — 404 в JSON
+    app.setNotFoundHandler((req, reply) => {
+      const path = req.url.split('?')[0]!;
+      if (/^\/api(\/|$)/.test(path)) return reply.code(404).send({ error: 'Нет такого метода.' });
+      if ((req.method !== 'GET' && req.method !== 'HEAD') || /\.[\w-]+$/.test(path)) return reply.code(404).header('Content-Security-Policy', CSP).header('Cache-Control', 'no-cache').type('text/html; charset=utf-8').send(NOT_FOUND_PAGE);
+      return reply.header('Content-Security-Policy', CSP).header('Cache-Control', 'no-cache').sendFile('index.html');
+    });
   }
   return app;
 }

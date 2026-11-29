@@ -80,7 +80,20 @@ const GATEWAY = (s: number) => s === 502 || s === 503 || s === 504 || (s >= 520 
 const notOurs = (r: Response, data: unknown) => !r.ok && (data === null || (GATEWAY(r.status) && typeof (data as { error?: unknown }).error !== 'string'));
 const readBody = async (r: Response): Promise<unknown> => { const t = await r.text().catch(() => ''); if (!t) return {}; try { return JSON.parse(t); } catch { return null; } };
 
-export async function api<T>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
+// одинаковый GET, пока первый ещё в пути, не уходит второй раз: экраны просят одно и то же одновременно (цели недели в «Планах»)
+const inflight = new Map<string, Promise<unknown>>();
+const copy = <T>(d: T): T => (d && typeof d === 'object' ? (fromCache(d) ? Object.defineProperty(structuredClone(d), OFFLINE_MARK, { value: true }) : structuredClone(d)) : d);
+export function api<T>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
+  // запись: ответы, запрошенные до неё, могут быть уже старыми — следующий GET идёт заново
+  if ((opts.method ?? 'GET') !== 'GET') { inflight.clear(); return call<T>(path, opts); }
+  const hit = inflight.get(path);
+  if (hit) return hit.then(d => copy(d as T));
+  const p: Promise<T> = call<T>(path, opts).finally(() => { if (inflight.get(path) === p) inflight.delete(path); });
+  inflight.set(path, p);
+  return p;
+}
+
+async function call<T>(path: string, opts: { method?: string; body?: unknown }): Promise<T> {
   const method = opts.method ?? 'GET', key = method === 'GET' ? undefined : uuid();
   let r: Response | null = null, data: unknown = null;
   try { r = await send(path, method, opts.body, key); data = await readBody(r); if (notOurs(r, data)) r = null; } catch { r = null; }

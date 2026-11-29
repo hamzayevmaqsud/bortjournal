@@ -19,14 +19,8 @@ const usd = (n: number) => `${num(n, 2, 2)} $`;
 const packName = (k: string) => PACKS.find(p => p.key === k)?.name ?? k;
 const word = (n: number) => n === 1 ? 'раздел' : n < 5 ? 'раздела' : 'разделов';
 
-export function SubStatus({ sub }: { sub: Subscription }) {
-  if (sub.features?.length && !sub.pro) return <span className="sub-pill pro">Свой набор · {sub.features.length}</span>;
-  if (!sub.pro) return <span className="sub-pill off">Бесплатный тариф</span>;
-  if (sub.beta) return <span className="sub-pill pro">Бета · всё открыто</span>;
-  if (sub.source === 'trial') return <span className="sub-pill trial">Пробный Pro · ещё {sub.daysLeft} дн.</span>;
-  if (sub.source === 'free') return <span className="sub-pill pro">Pro навсегда</span>;
-  return <span className="sub-pill pro">Pro · {sub.plan === 'year' ? 'год' : 'месяц'}</span>;
-}
+import { SubStatus } from './SubStatus';
+export { SubStatus };
 
 /** бета — всё открыто; в приложении для iPhone цен нет: цифровую подписку там можно продавать только через Apple */
 export function Paywall(props: { sub: Subscription; focus?: string; onChange: (s: Subscription) => void; onClose: () => void }) {

@@ -19,7 +19,8 @@ const PER = 11;                         // секунд на постер — у
 const LETTERS = 4;                      // L, U, M, I — карточки логотипа (public/lumi/logo)
 const PHONE_Q = '(max-width: 899px)';
 const isPhone = () => typeof matchMedia !== 'undefined' && matchMedia(PHONE_Q).matches;
-const posterSet = (k: number) => `/lumi/posters/${k}-240.webp 240w, /lumi/posters/${k}-400.webp 400w, /lumi/posters/${k}-560.webp 560w`;
+// на телефоне постер 88 px — хватает 240 px и на ретине (вдвое меньше байт, чем 400 при DPR 3)
+const posterSet = (k: number, phone: boolean) => phone ? `/lumi/posters/${k}-240.webp 240w` : `/lumi/posters/${k}-240.webp 240w, /lumi/posters/${k}-400.webp 400w, /lumi/posters/${k}-560.webp 560w`;
 // ?v= — после замены картинок логотипа браузер не покажет старые из кэша
 const LOGO_V = 'up';
 const letterSet = (k: number) => `/lumi/logo/${k}-240.webp?v=${LOGO_V} 240w, /lumi/logo/${k}-400.webp?v=${LOGO_V} 400w, /lumi/logo/${k}.webp?v=${LOGO_V} 612w`;
@@ -150,7 +151,7 @@ function PosterWall() {
       <div className="lw-track">
         {[...lane, ...lane].map((it, k) => 'letter' in it
           ? <img key={k} className="letter" data-k={it.letter - 1} style={{ ['--r' as string]: `${LETTER_ROT[it.letter - 1]}deg` }} srcSet={letterSet(it.letter)} sizes={sizes} src={`/lumi/logo/${it.letter}.webp?v=${LOGO_V}`} alt="" draggable={false} decoding="async" fetchPriority="high" />
-          : <img key={k} srcSet={posterSet(it.poster)} sizes={sizes} src={`/lumi/posters/${it.poster}-400.webp`} alt="" draggable={false} decoding="async" />)}
+          : <img key={k} srcSet={posterSet(it.poster, phone)} sizes={sizes} src={`/lumi/posters/${it.poster}-${phone ? 240 : 400}.webp`} alt="" draggable={false} decoding="async" loading="lazy" fetchPriority="low" />)}
       </div>
     </div>)}</div>
     <div className="lw-beam" />
