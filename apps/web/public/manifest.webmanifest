@@ -1,7 +1,12 @@
 {
   "name": "Lumi",
   "short_name": "Lumi",
-  "description": "Еда, вода, шаги и задачи — каждый день в одном журнале",
+  "description": "Еда с фото-подсчётом калорий, вода, шаги, задачи и привычки — в одном дневнике. Бета: всё бесплатно.",
+  "categories": [
+    "health",
+    "lifestyle",
+    "productivity"
+  ],
   "lang": "ru",
   "start_url": "/",
   "scope": "/",
@@ -21,11 +26,27 @@
       "type": "image/png"
     },
     {
-      "src": "/icon-512.png",
+      "src": "/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     }
   ],
-  "id": "/"
+  "id": "/",
+  "screenshots": [
+    {
+      "src": "/lumi/about/screen-narrow.webp",
+      "sizes": "390x844",
+      "type": "image/webp",
+      "form_factor": "narrow",
+      "label": "«Сегодня» на телефоне: план, вес, серия, фото еды и день по часам"
+    },
+    {
+      "src": "/lumi/about/screen-wide.webp",
+      "sizes": "1440x900",
+      "type": "image/webp",
+      "form_factor": "wide",
+      "label": "«Сегодня» на компьютере: день по часам, еда, вода и шаги"
+    }
+  ]
 }

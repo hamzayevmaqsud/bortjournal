@@ -1,7 +1,7 @@
 /** Демо без регистрации: временный аккаунт с записями, сохранение как настоящего, запрет demo-…, уборка просроченных */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
-import { addDays, localNow } from '@bortjournal/core';
+import { addDays, defaultCurrency, localNow } from '@bortjournal/core';
 import { hashPassword } from '../src/core/auth.js';
 import { seedDemo } from '../src/core/demo.js';
 import { demoData } from '../src/core/demo-data.js';
@@ -191,5 +191,38 @@ describe('демо', () => {
     expect((await r('GET', '/api/account')).json()).toMatchObject({ hasPassword: false });
     expect((await r('POST', '/api/account/delete', { confirm: 'nope' })).statusCode).toBe(400);
     expect((await r('POST', '/api/account/delete', { confirm: res.json().username })).json()).toEqual({ ok: true });
+  });
+});
+
+describe('валюта демо', () => {
+  const start = async (ip: string, payload: Record<string, unknown>, lang?: string) => {
+    const res = await app.inject({ method: 'POST', url: '/api/auth/demo', headers: { ...H, ...(lang ? { 'accept-language': lang } : {}) }, remoteAddress: ip, payload });
+    expect(res.statusCode).toBe(201);
+    const cookie = String(res.headers['set-cookie']).split(';')[0]!;
+    return (await as(cookie)('GET', '/api/budget/overview')).json();
+  };
+
+  it('по умолчанию ₽, суммы в рублях; UTC+4 без азербайджанского (Самара) — тоже ₽', async () => {
+    const o = await start('10.1.0.1', { tz: 180 }, 'ru-RU,ru;q=0.9,en;q=0.8');
+    expect(o.settings).toMatchObject({ currency: '₽', amount: 75000, savings: 10000 });
+    expect((await start('10.1.0.2', { tz: 240 }, 'ru-RU,ru;q=0.9')).settings.currency).toBe('₽');
+    expect((await start('10.1.0.3', {})).settings.currency).toBe('₽');
+  });
+
+  it('₼ — для Азербайджана: язык az, пояс Asia/Baku или +4 с az в списке; явная валюта клиента важнее', async () => {
+    const o = await start('10.1.0.4', { tz: 240 }, 'az-AZ,az;q=0.9,ru;q=0.8');
+    expect(o.settings).toMatchObject({ currency: '₼', amount: 1500, savings: 200 });
+    expect((await start('10.1.0.5', { tz: 240, timeZone: 'Asia/Baku' }, 'ru-RU')).settings.currency).toBe('₼');
+    expect((await start('10.1.0.6', { tz: 240 }, 'ru-RU,ru;q=0.9,az;q=0.5')).settings.currency).toBe('₼');
+    expect((await start('10.1.0.7', { tz: 240, currency: '€' }, 'az-AZ')).settings.currency).toBe('€');
+    expect((await start('10.1.0.8', { tz: 180, currency: 'XYZ' }, 'ru-RU')).settings.currency).toBe('₽');
+  });
+
+  it('defaultCurrency: правила без сервера', () => {
+    expect(defaultCurrency()).toBe('₽');
+    expect(defaultCurrency({ lang: 'az' })).toBe('₼');
+    expect(defaultCurrency({ lang: 'en-US', timeZone: 'Asia/Baku' })).toBe('₼');
+    expect(defaultCurrency({ lang: 'en-US,az;q=0.5', tzOffset: 180 })).toBe('₽');
+    expect(defaultCurrency({ lang: 'azb' })).toBe('₽');
   });
 });

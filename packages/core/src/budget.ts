@@ -39,6 +39,16 @@ export const MONEY_CATS: Record<'out' | 'in', Array<[key: string, name: string, 
   in: [['salary', 'Зарплата', '#3C5B38'], ['side', 'Подработка', '#4D7B78'], ['gift', 'Подарок', '#B5891E'], ['other', 'Другое', '#A19682']]
 };
 export const CURRENCIES = ['₼', '₽', '$', '€', '₸', '₺', '£'];
+/**
+ * Валюта по умолчанию: ₽, а ₼ — только для Азербайджана: язык «az» (navigator.language или первый в Accept-Language),
+ * часовой пояс Asia/Baku, или смещение UTC+4 вместе с «az» где-то в списке языков (одно +4 — это и Самара, и Дубай).
+ */
+export function defaultCurrency(o: { lang?: string | null; timeZone?: string | null; tzOffset?: number | null } = {}): string {
+  const langs = String(o.lang ?? '').toLowerCase().split(',').map(x => x.split(';')[0]!.trim()).filter(Boolean);
+  const az = (l: string) => l === 'az' || l.startsWith('az-');
+  if (o.timeZone === 'Asia/Baku' || (langs[0] && az(langs[0])) || (o.tzOffset === 240 && langs.some(az))) return '₼';
+  return '₽';
+}
 export const moneyCat = (kind: string, key: string) => MONEY_CATS[kind === 'in' ? 'in' : 'out'].find(c => c[0] === key) ?? ['other', 'Другое', '#A19682'] as [string, string, string];
 /** «12,5+3» — как в калькуляторе */
 export const parseAmount = (v: unknown) => Math.round(String(v ?? '').split('+').reduce((a, x) => a + (Number(x.replace(',', '.').trim()) || 0), 0) * 100) / 100;

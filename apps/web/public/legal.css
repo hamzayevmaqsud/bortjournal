@@ -4,3 +4,4 @@
 main{max-width:720px;margin:0 auto;background:var(--card);border-radius:20px;padding:28px clamp(18px,4vw,40px)}
 h1{font-size:28px;line-height:1.2;margin:0 0 6px}h2{font-size:19px;margin:28px 0 8px}p,li{color:var(--text)}small,.muted{color:var(--muted)}
 a{color:var(--accent)}ul{padding-left:20px}li{margin:4px 0}.back{display:inline-block;margin-bottom:16px;font-weight:600;text-decoration:none}
+.legal-foot{margin-top:32px;padding-top:16px;border-top:1px solid color-mix(in srgb,var(--muted) 30%,transparent);color:var(--muted);font-size:14px;line-height:2}.legal-foot a{white-space:nowrap}
