@@ -32,6 +32,15 @@ describe('внешний вид за уровень', () => {
     expect((await r('PUT', '/api/look', { theme: 'nope' })).statusCode).toBe(400);
     expect((await r('PUT', '/api/look', { streak: 'flame' })).statusCode).toBe(200); // первый вариант — всем
   });
+  it('луч маяка — по умолчанию и с первого уровня; звёзды — за уровень; снежинки в значках серии нет', async () => {
+    expect((await r('GET', '/api/look')).json().look.celebrate).toBe('beam');
+    expect((await r('PUT', '/api/look', { celebrate: 'off' })).json().look.celebrate).toBe('off');
+    expect((await r('PUT', '/api/look', { celebrate: 'beam' })).json().look.celebrate).toBe('beam');
+    expect((await r('PUT', '/api/look', { celebrate: 'stars' })).statusCode).toBe(400);
+    expect((await r('PUT', '/api/look', { streak: 'snow' })).statusCode).toBe(400);
+    // сохранённая раньше снежинка становится значком по умолчанию
+    expect(lookOf({ streak: 'snow' }, 99).streak).toBe('flame');
+  });
   it('уровень 99 вручную: всё открыто, поздравление с тем, что открылось, выбор сохраняется в профиле', async () => {
     await conn.db.update(s.users).set({ levelOverride: 99 }).where(eq(s.users.id, userId));
     const st = (await r('GET', '/api/look')).json();

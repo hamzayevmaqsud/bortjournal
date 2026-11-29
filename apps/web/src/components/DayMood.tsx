@@ -1,6 +1,6 @@
 /**
  * «Как прошёл день?» на экране «Сегодня»: пять лиц от «плохо» до «отлично» и короткая заметка по желанию.
- * Вечером (с 17:00) и на прошлых днях — карточкой; утром — одной строкой «Вечером отметь, как прошёл день».
+ * Вечером (с 17:00) и на прошлых днях — карточкой; днём её нет (только если настроение уже отмечено).
  * Отметка сохраняется сразу (без сети — в очередь), при ошибке откатывается. Отмеченное настроение — запись для серии.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -28,7 +28,7 @@ export function Face({ n }: { n: number }) {
 
 export function DayMood({ day, today, minutes, index = 9, onSaved }: { day: string; today: string; minutes: number; index?: number; onSaved?: () => void }) {
   const toast = useToast();
-  const [e, setE] = useState<Entry | null>(null), [open, setOpen] = useState(false), [draft, setDraft] = useState(''), [later, setLater] = useState(true), [said, setSaid] = useState('');
+  const [e, setE] = useState<Entry | null>(null), [open, setOpen] = useState(false), [draft, setDraft] = useState(''), [said, setSaid] = useState('');
   const want = useRef(day), cur = useRef<Entry | null>(null);
   cur.current = e;
 
@@ -40,7 +40,7 @@ export function DayMood({ day, today, minutes, index = 9, onSaved }: { day: stri
       setE({ day: d, mood: r.mood, note: r.note });
     } catch { if (want.current === d) setE(x => x ?? { day: d, mood: null, note: null }); }
   }, []);
-  useEffect(() => { setE(null); setOpen(false); setLater(true); setSaid(''); void load(day); }, [day, load]);
+  useEffect(() => { setE(null); setOpen(false); setSaid(''); void load(day); }, [day, load]);
   useEffect(() => { const on = () => void load(want.current); addEventListener('bj-synced', on); return () => removeEventListener('bj-synced', on); }, [load]);
 
   /** сохранить сразу на экране; ошибка — вернуть как было */
@@ -68,9 +68,8 @@ export function DayMood({ day, today, minutes, index = 9, onSaved }: { day: stri
   const future = day > today, isToday = day === today;
   if (future) return null;
   const morning = isToday && minutes < EVENING && !e?.mood && !e?.note;
-  if (morning && later) return <section className="wc span7 c-mood mood-later" style={{ ['--i' as string]: index }}>
-    <button type="button" onClick={() => setLater(false)} aria-expanded={false}><Icon name="moon" /><span>Вечером отметь, как прошёл день</span><Icon name="chev" className="ic chev" /></button>
-  </section>;
+  // днём карточки нет: «Как прошёл день?» появляется с 17:00 (или если уже отмечено)
+  if (morning) return null;
 
   return <section id="day-mood" className="wc span7 c-mood" style={{ ['--i' as string]: index }} aria-labelledby="mood-h">
     <div className="card-head"><h2 id="mood-h">{isToday ? 'Как прошёл день?' : 'Как прошёл этот день?'}</h2></div>

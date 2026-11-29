@@ -18,8 +18,8 @@
 /* baku */
 @media (prefers-color-scheme: light){:root[data-look="baku"]:not([data-theme="dark"]){--bg:#E6E3EE;--card:#F6F4FA;--field:#FBFAFD;--track:#D6D2E3;--text:#232742;--text-2:#575B75;--text-3:#595D77;--navy:#23284A;--on-navy:#F3F1FA;--orange:#8F6A12;--orange-soft:#EFE1BC;--orange-ink:#7A590C;--fill-orange:#8F6A12;--sky:color-mix(in srgb,#8F6A12 14%,#E6E3EE);--sky-2:#E6E3EE;--glow:color-mix(in srgb,#8F6A12 12%,transparent)}}
 :root[data-look="baku"][data-theme="light"]{--bg:#E6E3EE;--card:#F6F4FA;--field:#FBFAFD;--track:#D6D2E3;--text:#232742;--text-2:#575B75;--text-3:#595D77;--navy:#23284A;--on-navy:#F3F1FA;--orange:#8F6A12;--orange-soft:#EFE1BC;--orange-ink:#7A590C;--fill-orange:#8F6A12;--sky:color-mix(in srgb,#8F6A12 14%,#E6E3EE);--sky-2:#E6E3EE;--glow:color-mix(in srgb,#8F6A12 12%,transparent)}
-@media (prefers-color-scheme: dark){:root[data-look="baku"]:not([data-theme="light"]){--bg:#0F1224;--card:#171B33;--field:#1D223D;--track:#282E4D;--text:#EEEAF8;--text-2:#B0AECB;--text-3:#9894B5;--navy:#1B2140;--on-navy:#EDE9F8;--orange:#E2B544;--orange-soft:#3A3220;--orange-ink:#F2D488;--fill-orange:#9E7A1C;--sky:color-mix(in srgb,#E2B544 14%,#0F1224);--sky-2:#0F1224;--glow:color-mix(in srgb,#E2B544 12%,transparent)}}
-:root[data-look="baku"][data-theme="dark"]{--bg:#0F1224;--card:#171B33;--field:#1D223D;--track:#282E4D;--text:#EEEAF8;--text-2:#B0AECB;--text-3:#9894B5;--navy:#1B2140;--on-navy:#EDE9F8;--orange:#E2B544;--orange-soft:#3A3220;--orange-ink:#F2D488;--fill-orange:#9E7A1C;--sky:color-mix(in srgb,#E2B544 14%,#0F1224);--sky-2:#0F1224;--glow:color-mix(in srgb,#E2B544 12%,transparent)}
+@media (prefers-color-scheme: dark){:root[data-look="baku"]:not([data-theme="light"]){--bg:#0F1224;--card:#171B33;--field:#1D223D;--track:#282E4D;--text:#EEEAF8;--text-2:#B0AECB;--text-3:#9894B5;--navy:#1B2140;--on-navy:#EDE9F8;--orange:#E2B544;--orange-soft:#3A3220;--orange-ink:#F2D488;--fill-orange:#80611A;--sky:color-mix(in srgb,#E2B544 14%,#0F1224);--sky-2:#0F1224;--glow:color-mix(in srgb,#E2B544 12%,transparent)}}
+:root[data-look="baku"][data-theme="dark"]{--bg:#0F1224;--card:#171B33;--field:#1D223D;--track:#282E4D;--text:#EEEAF8;--text-2:#B0AECB;--text-3:#9894B5;--navy:#1B2140;--on-navy:#EDE9F8;--orange:#E2B544;--orange-soft:#3A3220;--orange-ink:#F2D488;--fill-orange:#80611A;--sky:color-mix(in srgb,#E2B544 14%,#0F1224);--sky-2:#0F1224;--glow:color-mix(in srgb,#E2B544 12%,transparent)}
 /* paper */
 @media (prefers-color-scheme: light){:root[data-look="paper"]:not([data-theme="dark"]){--bg:#EDE4D3;--card:#F8F1E3;--field:#FCF8EE;--track:#E0D3BC;--text:#33281C;--text-2:#6A5A47;--text-3:#6A5A46;--navy:#4A3B2A;--on-navy:#F8F1E3;--orange:#7E5025;--orange-soft:#EBDCC4;--orange-ink:#6E4520;--fill-orange:#7E5025;--sky:color-mix(in srgb,#7E5025 14%,#EDE4D3);--sky-2:#EDE4D3;--glow:color-mix(in srgb,#7E5025 12%,transparent)}}
 :root[data-look="paper"][data-theme="light"]{--bg:#EDE4D3;--card:#F8F1E3;--field:#FCF8EE;--track:#E0D3BC;--text:#33281C;--text-2:#6A5A47;--text-3:#6A5A46;--navy:#4A3B2A;--on-navy:#F8F1E3;--orange:#7E5025;--orange-soft:#EBDCC4;--orange-ink:#6E4520;--fill-orange:#7E5025;--sky:color-mix(in srgb,#7E5025 14%,#EDE4D3);--sky-2:#EDE4D3;--glow:color-mix(in srgb,#7E5025 12%,transparent)}
@@ -34,9 +34,11 @@
 :root[data-font="serif"] .daytitle b,:root[data-font="serif"] .card-head h2,:root[data-font="serif"] .panel-h h2,:root[data-font="serif"] .sheet h2,:root[data-font="serif"] h1{font-family:'Playfair Display',Georgia,serif;font-weight:600;letter-spacing:0}
 /* праздник за задачу: луч маяка или звёзды из галочки */
 .cele{position:fixed;z-index:60;pointer-events:none;width:0;height:0}
-.cele i{position:absolute;left:0;top:0;width:8px;height:8px;margin:-4px;border-radius:50%;background:var(--orange);animation:cele-fly .8s var(--ease) forwards}
-.cele.stars i{width:10px;height:10px;margin:-5px;border-radius:0;background:var(--mustard);clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
-@keyframes cele-fly{from{opacity:1;transform:translate(0,0) scale(1)}to{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.4)}}
+/* звёзды 14px: через одну оранжевая и горчичная, разлетаются на 40–80px (расстояние — в lib/look.ts) */
+.cele i{position:absolute;left:0;top:0;width:14px;height:14px;margin:-7px;background:var(--orange);clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);animation:cele-fly .9s var(--ease) both}
+.cele i:nth-child(even){background:var(--mustard)}
+.cele.stars i{width:16px;height:16px;margin:-8px}
+@keyframes cele-fly{0%{opacity:0;transform:translate(0,0) scale(.5) rotate(0)}15%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.9) rotate(140deg)}}
 .cele.beam::before{content:"";position:absolute;left:0;top:-14px;width:180px;height:28px;transform-origin:0 50%;background:linear-gradient(90deg,rgba(255,214,120,.85),rgba(255,214,120,0));clip-path:polygon(0 42%,100% 0,100% 100%,0 58%);animation:cele-beam .9s var(--ease) forwards}
 @keyframes cele-beam{0%{opacity:0;transform:rotate(-40deg)}30%{opacity:1}100%{opacity:0;transform:rotate(40deg)}}
 @media (prefers-reduced-motion:reduce){.cele{display:none}}
@@ -54,8 +56,12 @@
 .lk-theme small{font-size:var(--fs-xs);color:var(--text-3)}
 .lk-theme.locked .lk-sw{filter:saturate(.55) brightness(.92)}
 .lk-theme.locked small{color:var(--text-2);font-weight:700}
-.lk-sw{width:100%;height:56px;border-radius:10px;display:flex;align-items:flex-end;gap:6px;padding:8px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
-.lk-sw i{width:22px;height:22px;border-radius:50%;box-shadow:0 0 0 2px rgba(255,255,255,.6)}
+.lk-sw{width:100%;height:56px;border-radius:10px;display:flex;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
+/* образец пополам: день слева, ночь справа — в углу солнце и луна */
+.lk-half{position:relative;flex:1;display:flex;align-items:flex-end;gap:5px;padding:8px}
+.lk-half .ic{position:absolute;top:6px;right:7px;width:13px;height:13px;color:rgba(30,30,40,.55)}
+.lk-half.night .ic{color:rgba(255,255,255,.7)}
+.lk-sw i{width:18px;height:18px;border-radius:50%;box-shadow:0 0 0 2px rgba(255,255,255,.6)}
 .lk-preview{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:var(--r2);background:var(--orange-soft);color:var(--text);font-size:var(--fs-sm)}
 .lk-extra{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
 .lk-x-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -63,12 +69,12 @@
 .lk-extra.locked .lk-x-h small{color:var(--text-2);font-weight:700}
 .lk-opts{display:flex;flex-wrap:wrap;gap:6px}
 .lk-opts button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;background:var(--field);color:var(--text-2);font-weight:600}
-.lk-opts button.on{background:var(--orange);color:#fff}
+.lk-opts button.on{background:var(--fill-orange);color:#fff}
 .lk-opts button:disabled{opacity:.45;cursor:not-allowed}
 .lk-opts .ic{width:16px;height:16px}
 /* «Новый уровень!» */
 .levelup{align-items:center;text-align:center}
-.lu-badge{display:grid;place-items:center;width:112px;height:112px;margin:4px auto 8px;border-radius:50%;background:radial-gradient(circle at 50% 35%,var(--mustard),var(--orange));color:#fff;box-shadow:0 0 0 8px var(--orange-soft),0 12px 30px rgba(0,0,0,.18);animation:lu-pop .6s var(--spring)}
+.lu-badge{display:grid;place-items:center;width:112px;height:112px;margin:4px auto 8px;border-radius:50%;background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--mustard) 80%,#fff),var(--mustard));color:var(--on-mustard);box-shadow:0 0 0 8px var(--orange-soft),0 12px 30px rgba(0,0,0,.18);animation:lu-pop .6s var(--spring)}
 .lu-badge span{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;opacity:.9;margin-bottom:-14px}
 .lu-badge b{font:800 44px var(--display)}
 @keyframes lu-pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
@@ -78,3 +84,22 @@
 .lu-list li .ic{width:18px;height:18px;color:var(--orange);flex:none}
 .lu-list li small{margin-left:auto;color:var(--text-3);font-weight:500}
 @media (prefers-reduced-motion:reduce){.lu-badge{animation:none}}
+
+/* ---------- цвета разделов рядом с акцентом темы ---------- */
+/* кнопки и чипы «Еды» — в цвет еды, а не акцента: терракотовое кольцо не спорит с фиолетовыми или бирюзовыми кнопками */
+:root{--food-soft:color-mix(in srgb,var(--food) 16%,var(--card));--food-ink:color-mix(in srgb,var(--food) 62%,var(--text))}
+.c-food .btn-accent,.c-food .food-snap{--btn:var(--food-soft);--btn-fg:var(--food-ink)}
+.c-food .wmacros em{color:var(--food-ink)}
+/* ночью плитка «Серия» — мягкая подложка акцента и его светлые чернила вместо белого на светлом акценте */
+:root[data-theme="dark"] .statgroup .hot{background:var(--orange-soft);color:var(--orange-ink)}
+:root[data-theme="dark"] .statgroup .hot i,:root[data-theme="dark"] .statgroup .hot span,:root[data-theme="dark"] .statgroup .hot b small{color:var(--orange-ink)}
+:root[data-theme="dark"] .statgroup .hot:hover{background:color-mix(in srgb,var(--orange) 22%,var(--orange-soft))}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) .statgroup .hot{background:var(--orange-soft);color:var(--orange-ink)}
+  :root:not([data-theme="light"]) .statgroup .hot i,:root:not([data-theme="light"]) .statgroup .hot span,:root:not([data-theme="light"]) .statgroup .hot b small{color:var(--orange-ink)}
+  :root:not([data-theme="light"]) .statgroup .hot:hover{background:color-mix(in srgb,var(--orange) 22%,var(--orange-soft))}
+}
+/* «Ночь в Баку»: акцент уже золотой — плитка шагов приглушена до лёгкой подложки, чтобы не было трёх золотых рядом */
+:root[data-look="baku"] .c-steps.s-mustard{--bg-c:color-mix(in srgb,var(--mustard) 16%,var(--card));--fg:var(--text);--fg-2:var(--text-2);--track-c:var(--track);
+  --btn:color-mix(in srgb,var(--mustard) 22%,var(--card));--btn-line:transparent;--btn-fg:var(--text);--bar:var(--steps)}
+:root[data-look="baku"] .c-steps.s-mustard .ringbox .fg{stroke:var(--steps)}

@@ -23,3 +23,131 @@
 .greet-line{font-size:14px;color:var(--text-2)}
 .narrow .greet{display:flex!important;align-items:flex-start;text-align:left;margin:4px 0 2px;order:-1}
 .narrow .greet-hi{font-size:21px}
+
+/* ===== «Сегодня» (.today2): телефон ≈2,5 экрана, компьютер — шапка с оценкой дня, задачи | привычки, плитки, лента ===== */
+/* порядок — как в разметке: прежние order-правила для плиток здесь не действуют */
+.wide-page.today2 .wgrid>.wc,.wide-page.today2 .wgrid>.panel{order:0}
+.today2 .greet-row{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.today2 .week-chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:999px;background:var(--card);border:1.5px solid var(--line);color:var(--text);font:600 13px var(--sans);white-space:nowrap}
+.today2 .week-chip .ic{width:15px;height:15px;color:var(--orange)}
+.today2 .week-chip:hover{background:var(--field)}
+
+/* оценка дня тонкой строкой: кольцо 56px и «Осталось» чипами */
+.ds-slim{display:flex;align-items:center;gap:14px;padding:10px 14px 10px 10px;border-radius:var(--r3);background:color-mix(in srgb,var(--good) 7%,var(--card));box-shadow:var(--sh1);min-width:0}
+.ds-ring{position:relative;flex:none;width:56px;height:56px;padding:0;border-radius:50%}
+.ds-ring svg{width:56px;height:56px;transform:rotate(-90deg)}
+.ds-ring .bg{stroke:var(--track)}
+.ds-ring .fg{transition:stroke-dashoffset .9s var(--spring)}
+.ds-ring em{position:absolute;inset:0;display:grid;place-items:center;font:700 14px var(--display);font-style:normal;color:var(--text);font-variant-numeric:tabular-nums}
+.ds-ring:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.ds-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.ds-k{font:700 var(--fs-xs)/1.2 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--text-2)}
+.ds-done{margin:0;font-weight:600;font-size:var(--fs-sm);color:var(--text)}
+.ds-chips{display:flex;flex-wrap:wrap;gap:6px}
+.ds-chip{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 11px;border-radius:999px;background:var(--field);border:1px solid var(--line);color:var(--text);font:600 13px var(--display);font-variant-numeric:tabular-nums;white-space:nowrap;transition:background .15s,border-color .15s}
+.ds-chip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--c,var(--good));flex:none}
+.ds-chip:hover{border-color:color-mix(in srgb,var(--c) 50%,var(--line));background:color-mix(in srgb,var(--c) 8%,var(--field))}
+.ds-chip:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+/* карточка, к которой привёл чип, — коротко подсвечена */
+.today2 .wgrid>.wc{outline:3px solid transparent;outline-offset:2px;transition:outline-color .7s var(--ease)}
+.today2 .wgrid>.wc.hl{outline-color:color-mix(in srgb,var(--orange) 55%,transparent);transition-duration:.15s}
+
+/* задачи: три ближайшие, «Ещё N» */
+.tasks-more{display:flex;align-items:center;justify-content:center;gap:4px;min-height:40px;border-radius:var(--r2);color:var(--text-2);font:600 13.5px var(--sans);transition:background .15s,color .15s}
+.tasks-more:hover{background:var(--field);color:var(--text)}
+.tasks-more .ic{width:15px;height:15px;transform:rotate(90deg)}
+.tasks-more .ic.up{transform:rotate(-90deg)}
+.tasks-more:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+
+/* строка новой задачи: чип «как поймётся» и «Объединить?» */
+.ti{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ti .task-add .in{min-width:0}
+.ti-chip{margin:0 4px;font:600 12.5px var(--sans);color:var(--text-2);font-variant-numeric:tabular-nums}
+.ti-chip.rep{color:var(--orange-ink)}
+.ti-chip em{font-style:normal;color:var(--text-2)}
+.ti-ask{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;padding:10px 12px;border-radius:var(--r2);background:var(--orange-soft);color:var(--text);font-size:13.5px;line-height:1.4}
+.ti-ask-b{display:flex;align-items:center;gap:6px}
+.ti-ask .btn-accent{--btn:var(--fill-orange);--btn-fg:#fff}
+
+/* привычки на «Сегодня» — плотнее; «+» в шапке открывает поле */
+.hb-compact .hb-row{min-height:50px;padding:3px 4px}
+.hb-compact .hb-mid{gap:4px}
+.hb-plus{display:grid;place-items:center;width:36px;height:36px;padding:0;border-radius:50%;color:var(--orange-ink)}
+.hb-plus .ic{width:18px;height:18px}
+.hb-plus:hover{background:var(--field)}
+
+/* еда: фото — прямо в карточке, рядом «Все приёмы» */
+.food-acts{display:flex;gap:8px;margin-top:auto}
+.food-snap{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:48px;padding:8px 10px;border-radius:var(--r2);background:var(--btn,var(--food-soft));color:var(--btn-fg,var(--food-ink));text-align:left;transition:filter .15s}
+.food-snap:hover{filter:brightness(1.04)}
+.food-snap>.ic{width:22px;height:22px;flex:none}
+.food-snap>span:not(.lock){display:flex;flex-direction:column;min-width:0}
+.food-snap b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.food-snap small{font-size:12px;opacity:.85}
+.food-snap .lock{margin-left:auto}
+.food-all{display:inline-flex;align-items:center;gap:2px;min-height:36px;padding:0 6px;color:var(--text-2);font:600 13px var(--sans)}
+.food-all .ic{width:14px;height:14px}
+.food-all:hover{color:var(--text)}
+.food-snap:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+
+/* лента дня свёрнута (телефон) */
+.tl-panel.tl-shut{padding:0}
+.tl-open{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:10px 16px;text-align:left;color:var(--text);border-radius:inherit}
+.tl-open>.ic{width:20px;height:20px;color:var(--orange);flex:none}
+.tl-open span{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tl-open b{font-size:15px}
+.tl-open small{font-size:12.5px;color:var(--text-2)}
+.tl-open .chev{width:18px;height:18px;color:var(--text-3)}
+.tl-open:focus-visible{outline:2px solid var(--orange);outline-offset:-2px}
+.tl-fold{margin-left:8px;font-size:inherit}
+
+/* ---------- телефон ---------- */
+.today2.narrow .hero{gap:10px}
+.today2.narrow .hero-day{font-size:46px}
+.today2.narrow .weekstrip{margin-top:8px}
+.today2.narrow .ws-day{height:48px}
+.today2.narrow .greet-row{order:-1;justify-content:space-between;flex-wrap:nowrap;margin:2px 0 0}
+.today2.narrow .greet{margin:0;min-width:0}
+.today2.narrow .greet-hi{font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.today2.narrow .statgroup button{padding:9px 11px}
+.today2.narrow .statgroup b{font-size:20px}
+.today2.narrow .wc{padding:14px 14px 16px;gap:10px}
+.today2.narrow .task{min-height:46px;padding:8px 12px}
+.today2.narrow .t-water .ring-row,.today2.narrow .t-steps .ring-row{gap:14px}
+.today2.narrow .t-water .ringbox,.today2.narrow .t-water .ringbox svg,.today2.narrow .t-steps .ringbox,.today2.narrow .t-steps .ringbox svg{width:72px;height:72px}
+.today2.narrow .t-water .ringbox em,.today2.narrow .t-steps .ringbox em{font-size:13px}
+.today2.narrow .t-water .wbig,.today2.narrow .t-steps .wbig{font-size:30px}
+.today2.narrow .t-water .ring-meta,.today2.narrow .t-steps .ring-meta{gap:8px}
+.today2.narrow .today-row{min-height:50px;padding:7px 2px}
+.today2.narrow .ds-slim{padding:10px 12px 10px 10px}
+@media (max-width:360px){.today2.narrow .food-snap small{display:none}}
+
+/* ---------- компьютер ---------- */
+.today2:not(.narrow) .hero-side{max-width:min(620px,58%)}
+.today2:not(.narrow) .hero-side .ds-slim{align-self:stretch}
+.wide-page.today2:not(.narrow) .wgrid>.t-tasks{--span:8}
+.wide-page.today2:not(.narrow) .wgrid>.c-habits{--span:4}
+.wide-page.today2:not(.narrow) .wgrid>.t-food,.wide-page.today2:not(.narrow) .wgrid>.t-water,.wide-page.today2:not(.narrow) .wgrid>.t-steps{--span:4}
+.wide-page.today2:not(.narrow) .wgrid>.tl-panel{grid-column:1/-1}
+.wide-page.today2:not(.narrow) .wgrid>.t-quiz{--span:4}
+.wide-page.today2:not(.narrow) .wgrid>.t-quiz.solo{--span:12}
+.wide-page.today2:not(.narrow) .wgrid>.t-more{--span:12}
+.wide-page.today2:not(.narrow) .wgrid>.t-more.with-quiz{--span:8}
+.wide-page.today2:not(.narrow) .t-more .today-rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));column-gap:20px}
+.wide-page.today2:not(.narrow) .t-more .today-row{border-top:0;padding-top:6px}
+.wide-page.today2:not(.narrow) .c-habits,.wide-page.today2:not(.narrow) .t-tasks{align-self:start}
+/* 900–1100 px: задачи и привычки во всю ширину, у плиток кольцо над числом */
+@media (max-width:1100px){
+  .wide-page.today2:not(.narrow) .wgrid>.t-tasks,.wide-page.today2:not(.narrow) .wgrid>.c-habits{--span:12}
+  .today2:not(.narrow) .hero-side{flex:1 1 100%;max-width:none;align-items:stretch}
+  .today2:not(.narrow) .hero-side .greet{align-items:flex-start;text-align:left}
+  .today2:not(.narrow) .greet-row{justify-content:flex-start}
+  .today2:not(.narrow) .hero-side .statgroup{align-self:flex-start}
+  .today2:not(.narrow) .t-food .food-all{font-size:0;padding:0 8px}
+  .today2:not(.narrow) .t-food .food-all .ic{width:18px;height:18px}
+  .today2:not(.narrow) .t-food .ring-row,.today2:not(.narrow) .t-water .ring-row,.today2:not(.narrow) .t-steps .ring-row{flex-direction:column;align-items:flex-start;gap:12px}
+  .today2:not(.narrow) .t-food .ringbox,.today2:not(.narrow) .t-food .ringbox svg,.today2:not(.narrow) .t-water .ringbox,.today2:not(.narrow) .t-water .ringbox svg,.today2:not(.narrow) .t-steps .ringbox,.today2:not(.narrow) .t-steps .ringbox svg{width:96px;height:96px}
+}
+@media (prefers-reduced-motion:reduce){.today2 .wgrid>.wc{transition:none}.ds-ring .fg{transition:none}}
+.wide-page.today2.narrow{gap:10px}
+.today2.narrow .wgrid{gap:10px}

@@ -4,7 +4,7 @@
  * календарь месяца, повторяющиеся задачи (их ставят в форме задачи).
  */
 import { useCallback, useEffect, useState } from 'react';
-import { addDays, mondayOf, parseDay, parseWhen, PERIOD_ACC, PERIOD_KINDS, PERIOD_NAMES, PERIOD_PARENT, periodKey, periodLabel, periodRange, shiftPeriod, type PeriodKind } from '@bortjournal/core';
+import { addDays, mondayOf, parseDay, PERIOD_ACC, PERIOD_KINDS, PERIOD_NAMES, PERIOD_PARENT, periodKey, periodLabel, periodRange, shiftPeriod, type PeriodKind } from '@bortjournal/core';
 import { api, ApiError, type Goal, type Subscription, type TaskFull } from '../lib/api';
 import { can } from '../lib/features';
 import { MONG, plural } from '../lib/format';
@@ -13,6 +13,7 @@ import { Icon } from '../components/Icon';
 import { HelpButton } from '../components/HelpButton';
 import { Sheet } from '../components/Sheet';
 import { Tasks } from '../components/Tasks';
+import { TaskInput } from '../components/TaskInput';
 import { Habits } from '../components/Habits';
 import { useToast } from '../components/Toasts';
 
@@ -64,7 +65,7 @@ export function Plans({ today, sub, version, onAdd, onOpen, onPro, onChanged }: 
   const [day, setDay] = useState(today), [kind, setKind] = useState<PeriodKind>('week'), [anchor, setAnchor] = useState(today);
   const [items, setItems] = useState<TaskFull[] | null>(null), [overdue, setOverdue] = useState<TaskFull[]>([]), [goals, setGoals] = useState<Goal[]>([]), [weekGoals, setWeekGoals] = useState<Goal[]>([]), [v, setV] = useState(0);
   const [sheet, setSheet] = useState<null | { g?: Goal; kind: PeriodKind; key: string }>(null), [formParents, setFormParents] = useState<Goal[]>([]);
-  const [notes, setNotes] = useState<Note[]>([]), [noteText, setNoteText] = useState(''), [title, setTitle] = useState(''), [busy, setBusy] = useState(false);
+  const [notes, setNotes] = useState<Note[]>([]), [noteText, setNoteText] = useState('');
   const [series, setSeries] = useState<Array<{ id: string; title: string; time: string | null; text: string }>>([]);
   const mon = mondayOf(day), sun = addDays(mon, 6);
   const gKey = periodKey(kind, anchor), [gFrom, gTo] = periodRange(kind, gKey);
@@ -93,22 +94,6 @@ export function Plans({ today, sub, version, onAdd, onOpen, onPro, onChanged }: 
   const toggleGoal = async (id: string) => { setGoals(gs => gs.map(g => g.id === id ? { ...g, done: !g.done } : g)); await api(`/api/plans/goals/${id}/toggle`, { method: 'POST' }).catch(() => {}); setV(x => x + 1); };
   const noteDone = async (n: Note) => { setNotes(ns => ns.map(x => x.id === n.id ? { ...x, done: !x.done } : x)); await api(`/api/plans/notes/${n.id}`, { method: 'PUT', body: { done: !n.done } }).catch(() => {}); };
   const noteDel = async (n: Note) => { setNotes(ns => ns.filter(x => x.id !== n.id)); await api(`/api/plans/notes/${n.id}`, { method: 'DELETE' }).catch(() => {}); };
-  const addTask = async (d: string | null) => {
-    const t = title.trim(); if (!t || busy) return; setBusy(true);
-    // «Позвонить маме завтра в 19:00» → завтра, 19:00, «Позвонить маме»; только время — в выбранный день (или сегодня)
-    const w = parseWhen(t, today), day = w.day ?? (w.time ? d ?? today : d);
-    try {
-      // «Зарядка каждый день в 7» — повтор: задачи на 14 дней вперёд появятся сами
-      if (w.repeat) {
-        if (!pro) { onPro('Цели и повторы'); return; }
-        const r = await api<{ text: string; made: number }>('/api/plans/series', { method: 'POST', body: { title: w.title, time: w.time, rule: w.repeat, startOn: w.day ?? d ?? today } });
-        setTitle(''); buzz([8, 30, 8]); changed(); toast(`«${w.title}» — ${r.text}${w.time ? ` в ${w.time}` : ''}`); return;
-      }
-      await api('/api/plans/tasks', { method: 'POST', body: { title: w.title, day, time: w.time } }); setTitle(''); buzz([8, 30, 8]); changed();
-      if (day !== d) toast(day ? `«${w.title}» → ${dayTitle(day, today).toLowerCase()}${w.time ? `, ${w.time}` : ''}` : `«${w.title}» — без даты`);
-    }
-    catch (e) { toast(e instanceof ApiError ? e.message : 'Не получилось', { err: true }); } finally { setBusy(false); }
-  };
   // подзадача: в день родителя, дерево раскрывается само
   const addSub = async (parentId: string, title: string) => {
     try { await api('/api/plans/tasks', { method: 'POST', body: { title, parentId } }); buzz(8); changed(); }
@@ -161,11 +146,7 @@ export function Plans({ today, sub, version, onAdd, onOpen, onPro, onChanged }: 
       <div className="plans-cols"><div className="plans-left">
       <section className="panel day-panel" data-tour="plans-day">
         <div className="panel-h"><h2 className="day-title">{dayTitle(day, today)}</h2><small>{top.length ? `${done} из ${top.length}` : ''}</small></div>
-        <form className="task-add" data-tour="plans-add" onSubmit={e => { e.preventDefault(); addTask(day); }}>
-          <input className="in" value={title} onChange={e => setTitle(e.target.value)} placeholder="Новая задача…" aria-label="Новая задача" enterKeyHint="done" />
-          <button type="button" className="more-btn" onClick={() => onAdd(day)} aria-label="Время, повтор, цель, заметка" title="Время, повтор, цель, заметка">•••</button>
-          <button className="primary" disabled={!title.trim() || busy} aria-label="Добавить"><Icon name="plus" /></button>
-        </form>
+        <TaskInput day={day} today={today} pro={pro} onPro={onPro} tour="plans-add" onMore={() => onAdd(day)} onShow={d => setDay(d)} onAdded={() => changed()} />
         {items === null ? <div className="skel" style={{ height: 90 }} /> : <Tasks draggable tasks={list} onAddSub={addSub} onToggle={toggle} onOpen={id => { const t = list.find(x => x.id === id); if (t) onOpen(t); }} empty={day === today ? 'На сегодня задач нет — добавь первую выше.' : 'На этот день задач нет.'} />}
       </section>
       <Habits day={day} today={today} isToday={day === today} />
@@ -183,7 +164,7 @@ export function Plans({ today, sub, version, onAdd, onOpen, onPro, onChanged }: 
         <div className="series-l">{series.map(x => <div key={x.id} className="series-r">
           <Icon name="repeat" className="ic" /><span className="mid"><b>{x.title}</b><small>{x.text}{x.time ? ` · ${x.time.slice(0, 5)}` : ''}</small></span>
           <button className="ico" aria-label={`Перестать повторять «${x.title}»`} title="Перестать повторять" onClick={() => stopSeries(x.id, x.title)}><Icon name="trash" /></button></div>)}</div>
-        <p className="hint" style={{ textAlign: 'left', margin: '6px 2px 0' }}>Новый повтор — прямо в строке задачи: «Зарядка каждый день в 7», «Бассейн по вторникам и четвергам».</p>
+        <p className="hint" style={{ textAlign: 'left', margin: '6px 2px 0' }}>Новый повтор — прямо в строке задачи: «Зарядка каждый день в 7», «Бассейн по вторникам и четвергам». Под полем сразу видно, как это поймётся.</p>
       </section>}
       <section className="panel">
         <div className="panel-h"><h2>Заметки</h2><small>{notes.filter(n => !n.done).length || ''}</small></div>

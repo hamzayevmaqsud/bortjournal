@@ -19,7 +19,7 @@ const installed = () => nativeApp() || matchMedia('(display-mode: standalone)').
 const PRO_SECTIONS: Array<[string, string, string, string]> = [
   ['goal', 'Цель и прогноз', 'target', 'var(--steps)'], ['gym', 'Зал', 'gym', 'var(--gym)'], ['study', 'Учёба и вопросы', 'study', 'var(--study)'],
   ['budget', 'Бюджет', 'money', 'var(--money)'], ['books', 'Книги', 'books', 'var(--books)'], ['stats', 'Статистика', 'stats', 'var(--orange)'],
-  ['awards', 'Достижения', 'star', 'var(--quiz)'], ['reminders', 'Напоминания', 'drop', 'var(--water)']
+  ['awards', 'Достижения', 'medal', 'var(--quiz)'], ['reminders', 'Напоминания', 'drop', 'var(--water)']
 ];
 
 const THEMES: Array<[Theme, string, string]> = [['system', 'Как в системе', 'auto'], ['light', 'Светлая', 'sun'], ['dark', 'Тёмная', 'moon']];
@@ -60,7 +60,7 @@ export function More({ me, wide = false, desk, onDesk, onLooks, summary = {}, on
       <Icon name="chev" className="ic chev" />
     </button>
     <button className="sub-card" onClick={() => onPaywall()}>
-      <span className="chip-ic" style={{ ['--c' as string]: 'var(--quiz)' }}><Icon name="star" /></span>
+      <span className="chip-ic" style={{ ['--c' as string]: 'var(--quiz)' }}><Icon name="crown" /></span>
       <span className="mid"><b>Подписка</b><small>{sub.beta ? 'Бета — всё открыто бесплатно' : sub.source === 'trial' ? `Пробный Pro закончится через ${sub.daysLeft} дн.` : sub.pro ? (sub.expiresAt ? `Pro до ${new Date(sub.expiresAt).toLocaleDateString('ru-RU')}` : 'Pro открыт навсегда') : sub.features?.length ? `Свой набор: ${sub.features.length} ${sub.features.length === 1 ? 'раздел' : sub.features.length < 5 ? 'раздела' : 'разделов'}${sub.expiresAt ? ` · до ${new Date(sub.expiresAt).toLocaleDateString('ru-RU')}` : ''}` : 'Еда, вода, шаги, задачи, цель и статистика — бесплатно'}</small></span>
       <SubStatus sub={sub} />
     </button>
@@ -72,7 +72,7 @@ export function More({ me, wide = false, desk, onDesk, onLooks, summary = {}, on
       </button>; })}
     </div>
     <div className="rows">
-      {onLooks && <button className="row" onClick={onLooks}><span className="chip-ic" style={{ ['--c' as string]: 'var(--quiz)' }}><Icon name="star" /></span><span className="mid"><b>Внешний вид</b><small>темы и мелочи, которые открываются с уровнем</small></span><Icon name="chev" className="ic chev" /></button>}
+      {onLooks && <button className="row" onClick={onLooks}><span className="chip-ic" style={{ ['--c' as string]: 'var(--quiz)' }}><Icon name="palette" /></span><span className="mid"><b>Внешний вид</b><small>темы и мелочи, которые открываются с уровнем</small></span><Icon name="chev" className="ic chev" /></button>}
       {wide && onDesk && <button className="row" onClick={() => onDesk(desk === 'old' ? 'side' : 'old')}><span className="chip-ic" style={{ ['--c' as string]: 'var(--steps)' }}><Icon name="today" /></span><span className="mid"><b>{desk === 'old' ? 'Новый вид для компьютера' : 'Старый вид для компьютера'}</b><small>{desk === 'old' ? 'меню разделов слева, больше места для записей' : 'плавающая панель внизу, как было раньше'}</small></span><Icon name="chev" className="ic chev" /></button>}
       {onWhatsNew && <button className="row" onClick={onWhatsNew}><span className="chip-ic" style={{ ['--c' as string]: 'var(--study)' }}><Icon name="flame" /></span><span className="mid"><b>Что нового</b><small>версия {APP_VERSION}</small></span><Icon name="chev" className="ic chev" /></button>}
       {onTour && <button className="row" data-tour="more-tour" onClick={onTour}><span className="chip-ic" style={{ ['--c' as string]: 'var(--steps)' }}><Icon name="quiz" /></span><span className="mid"><b>Как пользоваться Lumi</b><small>короткая экскурсия по главному — за минуту</small></span><Icon name="chev" className="ic chev" /></button>}
