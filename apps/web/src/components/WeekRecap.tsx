@@ -128,14 +128,19 @@ export async function drawWeek(w: Week): Promise<Blob> {
   // цифры разделов: до четырёх, по две в ряд
   const st = w.stats.slice(0, 4), colW = (W - PAD * 2) / 2;
   st.forEach((s, k) => {
-    const x = PAD + (k % 2) * colW, y = 1000 + Math.floor(k / 2) * 100;
+    const x = PAD + (k % 2) * colW, y = 990 + Math.floor(k / 2) * 100;
     c.fillStyle = text2; c.font = `500 26px ${NUM}`; c.fillText(s.label, x, y);
     c.fillStyle = text; c.font = `700 44px ${NUM}`; c.fillText(`${s.value}${s.unit ? ` ${s.unit}` : ''}`, x, y + 48);
   });
-  // вывод
-  const vy = st.length > 2 ? 1215 : st.length ? 1115 : 1010;
-  c.fillStyle = text; c.font = `italic 500 40px ${SERIF}`; wrap(c, w.verdict, PAD, vy, W - PAD * 2 - 140, 52, H - vy > 120 ? 2 : 1);
-  c.fillStyle = accent; c.font = `600 38px ${SERIF}`; c.textAlign = 'right'; c.fillText('Lumi', W - PAD, H - 56); c.textAlign = 'left';
+  // вывод — до двух строк, над подписью
+  const vy = st.length > 2 ? 1196 : st.length ? 1100 : 1010;
+  c.fillStyle = text; c.font = `italic 500 40px ${SERIF}`; wrap(c, w.verdict, PAD, vy, W - PAD * 2, 50, 2);
+  // подпись внизу: «lumi-journal.com · веду дневник в Lumi» — адрес и Lumi цветом бренда, по центру
+  c.strokeStyle = line; c.beginPath(); c.moveTo(PAD, H - 84); c.lineTo(W - PAD, H - 84); c.stroke();
+  const parts: Array<[string, string, string]> = [['lumi-journal.com', `600 30px ${NUM}`, accent], [' · веду дневник в ', `500 30px ${NUM}`, text2], ['Lumi', `600 36px ${SERIF}`, accent]];
+  const widths = parts.map(([t, f]) => { c.font = f; return c.measureText(t).width; });
+  let fx = (W - widths.reduce((a, b) => a + b, 0)) / 2;
+  parts.forEach(([t, f, col], k) => { c.font = f; c.fillStyle = col; c.fillText(t, fx, H - 34); fx += widths[k]!; });
   return new Promise((ok, fail) => cv.toBlob(b => b ? ok(b) : fail(new Error('canvas')), 'image/png'));
 }
 function roundRect(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {

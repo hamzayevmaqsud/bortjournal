@@ -4,7 +4,7 @@
  */
 import { useQuick } from '../lib/quick';
 import { useCallback, useEffect, useState } from 'react';
-import { addDays, CURRENCIES, MONEY_CATS, parseAmount } from '@bortjournal/core';
+import { addDays, CURRENCIES, defaultCurrency, MONEY_CATS, parseAmount } from '@bortjournal/core';
 import { api, ApiError } from '../lib/api';
 import { num, plural } from '../lib/format';
 import { buzz } from '../lib/motion';
@@ -19,15 +19,17 @@ const nowHm = () => { const d = new Date(); return `${String(d.getHours()).padSt
 const money = (v: number, cur: string) => `${num(Math.round(v * 100) / 100, 2)} ${cur}`;
 const catOf = (kind: string, k: string) => MONEY_CATS[kind === 'in' ? 'in' : 'out'].find(c => c[0] === k) ?? ['other', 'Другое', '#A19682'];
 
+/** ₽ по умолчанию; ₼ — если браузер на азербайджанском или в поясе Asia/Baku */
+const localCurrency = () => { try { return defaultCurrency({ lang: navigator.languages?.join(',') || navigator.language, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }); } catch { return '₽'; } };
 function Setup({ s, onDone }: { s?: { amount: number; startDay: number; savings: number; currency: string }; onDone: () => void }) {
-  const toast = useToast(), [v, setV] = useState({ amount: s ? String(s.amount) : '', startDay: s?.startDay ?? 1, savings: s?.savings ? String(s.savings) : '', currency: s?.currency ?? '₼' });
+  const toast = useToast(), [v, setV] = useState({ amount: s ? String(s.amount) : '', startDay: s?.startDay ?? 1, savings: s?.savings ? String(s.savings) : '', currency: s?.currency ?? localCurrency() });
   return <form className="form" onSubmit={async e => {
     e.preventDefault();
     try { await api('/api/budget/settings', { method: 'PUT', body: v }); buzz([8, 30, 8]); toast('Бюджет настроен'); onDone(); }
     catch (x) { toast(x instanceof ApiError ? x.message : 'Не получилось', { err: true }); }
   }}>
     <div className="grid2">
-      <label className="fld"><span>Сумма на месяц, {v.currency}</span><input className="in big" inputMode="decimal" required placeholder="например, 1500" value={v.amount} onChange={e => setV({ ...v, amount: e.target.value })} /></label>
+      <label className="fld"><span>Сумма на месяц, {v.currency}</span><input className="in big" inputMode="decimal" required placeholder={v.currency === '₽' ? 'например, 60 000' : 'например, 1500'} value={v.amount} onChange={e => setV({ ...v, amount: e.target.value })} /></label>
       <label className="fld"><span>Отложить в копилку</span><input className="in big" inputMode="decimal" placeholder="0" value={v.savings} onChange={e => setV({ ...v, savings: e.target.value })} /></label>
     </div>
     <div className="fld"><span>Месяц начинается</span><div className="chips">{[1, 5, 10, 15, 20, 25].map(d => <button type="button" key={d} className={`chip ${v.startDay === d ? 'on' : ''}`} onClick={() => setV({ ...v, startDay: d })}>{d}-го</button>)}

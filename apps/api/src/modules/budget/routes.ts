@@ -4,7 +4,7 @@
  */
 import { and, asc, eq, gte, lte } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { addDays, budgetDay, budgetPeriod, CURRENCIES, MONEY_CATS, parseAmount } from '@bortjournal/core';
+import { addDays, budgetDay, budgetPeriod, CURRENCIES, defaultCurrency, MONEY_CATS, parseAmount } from '@bortjournal/core';
 import { requireUser } from '../../core/auth.js';
 import { requireFeature } from '../../core/billing.js';
 import { userContext } from '../../core/context.js';
@@ -46,7 +46,7 @@ export async function budgetRoutes(app: FastifyInstance, { db }: { db: DB }) {
     const b = (req.body ?? {}) as Record<string, unknown>, amount = parseAmount(b.amount), savings = parseAmount(b.savings ?? 0);
     if (!(amount > 0 && amount < 1e9)) throw bad('Сумма на месяц — больше нуля.');
     if (savings < 0 || savings >= amount) throw bad('Копилка — меньше суммы на месяц.');
-    const startDay = Math.min(28, Math.max(1, Math.round(Number(b.startDay) || 1))), currency = CURRENCIES.includes(String(b.currency)) ? String(b.currency) : '₼';
+    const startDay = Math.min(28, Math.max(1, Math.round(Number(b.startDay) || 1))), currency = CURRENCIES.includes(String(b.currency)) ? String(b.currency) : defaultCurrency({ lang: req.headers['accept-language'] });
     const v = { amount, savings, startDay, currency };
     await db.insert(budgets).values({ userId: uid(req), ...v }).onConflictDoUpdate({ target: budgets.userId, set: v });
     return { ok: true, settings: v };

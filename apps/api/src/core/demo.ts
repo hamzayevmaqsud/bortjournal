@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import { and, eq, lt, sql } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 import type { FastifyInstance } from 'fastify';
-import { addDays, drinkName, localNow, mondayOf, moneyCat, TRIAL_DAYS, type ModuleName } from '@bortjournal/core';
+import { addDays, CURRENCIES, defaultCurrency, drinkName, localNow, mondayOf, moneyCat, TRIAL_DAYS, type ModuleName } from '@bortjournal/core';
 import type { DB, Tx } from '../db/index.js';
 import { drinks as drinksT, meals as mealsT, userFoods } from '../modules/food/schema.js';
 import { bodyDays } from '../modules/body/schema.js';
@@ -46,7 +46,11 @@ const uuid = () => crypto.randomUUID();
  * те же, что пишут сервисы модулей (еда, напитки, задачи с датой, занятия, тренировки, деньги). Достижения
  * открываются по ходу истории: статистика пересчитывается на несколько прошлых дат, как если бы человек заходил.
  */
-export async function seedDemo(db: Tx, userId: string, tz: number) {
+/** суммы в demo-data — в манатах; в другой валюте — примерно по курсу, чтобы метро стоило как метро */
+const DEMO_RATE: Record<string, number> = { '₼': 1, '₽': 50, $: 0.6, '€': 0.55, '₸': 300, '₺': 20, '£': 0.5 };
+const demoAmount = (v: number, k: number) => k === 1 ? v : k >= 10 ? Math.max(10, Math.round(v * k / 10) * 10) : Math.round(v * k * 100) / 100;
+
+export async function seedDemo(db: Tx, userId: string, tz: number, currency = '₽') {
   const now = localNow(tz), D = demoData(userId, now.day, now.hm);
   const ev: Array<typeof events.$inferInsert> = [];
   const E = (module: ModuleName, kind: string, refId: string, day: string, time: string | null, title: string, value: number | null, unit: string, data?: Record<string, unknown>) =>
@@ -100,9 +104,10 @@ export async function seedDemo(db: Tx, userId: string, tz: number) {
   await put(db, workoutPlans, plans); await put(db, workouts, ws); await put(db, workoutExercises, wex); await put(db, workoutSets, wsets);
   await put(db, activityWeeks, [{ userId, weekStart: mondayOf(D.first), level: 'light' }]);
 
-  // бюджет: 1500 ₼ в месяц, 200 — в копилку
-  await put(db, budgets, [{ userId, amount: 1500, startDay: 1, savings: 200, currency: '₼' }]);
-  const money = D.money.map(m => ({ id: uuid(), userId, ...m }));
+  // бюджет: 1500 ₼ (≈ 75 000 ₽) в месяц, 200 ₼ — в копилку
+  const k = DEMO_RATE[currency] ?? 1;
+  await put(db, budgets, [{ userId, amount: demoAmount(1500, k), startDay: 1, savings: demoAmount(200, k), currency }]);
+  const money = D.money.map(m => ({ id: uuid(), userId, ...m, amount: demoAmount(m.amount, k) }));
   for (const m of money) E('budget', 'money', m.id, m.day, m.time, m.note || (moneyCat(m.kind, m.category)[1]), m.kind === 'in' ? m.amount : -m.amount, 'money');
   await put(db, budgetEntries, money);
 
@@ -138,7 +143,10 @@ export async function demoRoutes(app: FastifyInstance, { db }: { db: DB }) {
   app.post('/api/auth/demo', { config: { public: true } }, async (req, reply) => {
     const ip = clientIp(req), r = made.get(ip);
     if (!local(ip) && r && r.until > Date.now() && r.n >= 10) return reply.code(429).send({ error: 'Слишком много демо с этого адреса. Попробуй через час.' });
-    const t = Number((req.body as { tz?: unknown } | undefined)?.tz), tz = Number.isInteger(t) && Math.abs(t) <= 840 ? t : 0;
+    const body = (req.body ?? {}) as { tz?: unknown; currency?: unknown; timeZone?: unknown };
+    const t = Number(body.tz), tz = Number.isInteger(t) && Math.abs(t) <= 840 ? t : 0;
+    // валюта бюджета: явная от клиента, иначе по языку браузера и поясу — ₽, а для Азербайджана ₼
+    const currency = CURRENCIES.includes(String(body.currency)) ? String(body.currency) : defaultCurrency({ lang: req.headers['accept-language'], timeZone: typeof body.timeZone === 'string' ? body.timeZone : null, tzOffset: tz });
     const username = `demo-${crypto.randomBytes(6).toString('hex')}`;
     const userId = await db.transaction(async tx => {
       const [u] = await tx.insert(users).values({ username, passwordHash: null, tzOffset: tz, demoUntil: new Date(Date.now() + DEMO_HOURS * 3600e3) }).returning({ id: users.id });
@@ -148,7 +156,7 @@ export async function demoRoutes(app: FastifyInstance, { db }: { db: DB }) {
         settings: { name: 'Гость', kcal: 2100, protein: 130, fat: 70, carbs: 230, steps: 9000, water: 2300, study: 45, booksGoal: 12, sections: ['food', 'water', 'steps', 'tasks', 'gym', 'study', 'budget', 'books'], onboarded: true }
       });
       await startTrial(tx, u!.id);
-      await seedDemo(tx, u!.id, tz);
+      await seedDemo(tx, u!.id, tz, currency);
       return u!.id;
     });
     made.set(ip, r && r.until > Date.now() ? { n: r.n + 1, until: r.until } : { n: 1, until: Date.now() + 3600e3 });
