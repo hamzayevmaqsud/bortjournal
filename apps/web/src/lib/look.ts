@@ -4,12 +4,16 @@
  * Последний выбор помнится в браузере: при открытии тема ставится сразу, до ответа сервера, без мигания.
  */
 import { useEffect, useState } from 'react';
-import { DEFAULT_LOOK, type Look } from '@bortjournal/core';
+import { DEFAULT_LOOK, LOOK_EXTRAS, type Look } from '@bortjournal/core';
 
 const KEY = 'lumi.look';
 
 export function savedLook(): Look {
-  try { return { ...DEFAULT_LOOK, ...(JSON.parse(localStorage.getItem(KEY) || '{}') as Partial<Look>) }; } catch { return { ...DEFAULT_LOOK }; }
+  let l: Look;
+  try { l = { ...DEFAULT_LOOK, ...(JSON.parse(localStorage.getItem(KEY) || '{}') as Partial<Look>) }; } catch { l = { ...DEFAULT_LOOK }; }
+  // снежинку убрали из значков серии (это значок заморозки) — сохранённая становится значком по умолчанию
+  if (!LOOK_EXTRAS.find(x => x.key === 'streak')!.options.some(o => o.id === l.streak)) l.streak = DEFAULT_LOOK.streak;
+  return l;
 }
 
 export function applyLook(l?: Partial<Look> | null) {
@@ -29,16 +33,18 @@ export function useLook() {
 
 /** праздник за закрытую задачу: из галочки — луч маяка или звёзды (если выбран и не просили меньше движения) */
 export function celebrate(from: Element | null) {
-  const kind = document.documentElement.dataset.celebrate;
-  if (!from || !kind || kind === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const kind = document.documentElement.dataset.celebrate || DEFAULT_LOOK.celebrate;
+  if (!from || kind === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const r = from.getBoundingClientRect(), box = document.createElement('span');
   box.className = `cele ${kind}`; box.style.left = `${r.left + r.width / 2}px`; box.style.top = `${r.top + r.height / 2}px`;
-  const n = kind === 'stars' ? 9 : 6;
+  // звёзды 14px, через одну оранжевая и горчичная, разлетаются на 40–80px
+  const n = kind === 'stars' ? 10 : 7;
   for (let i = 0; i < n; i++) {
-    const a = (Math.PI * 2 * i) / n + Math.random() * 0.4, d = 28 + Math.random() * 26, dot = document.createElement('i');
+    const a = (Math.PI * 2 * i) / n + Math.random() * 0.4, d = 40 + Math.random() * 40, dot = document.createElement('i');
     dot.style.setProperty('--dx', `${Math.cos(a) * d}px`); dot.style.setProperty('--dy', `${Math.sin(a) * d}px`);
+    dot.style.animationDelay = `${(i % 3) * 30}ms`;
     box.appendChild(dot);
   }
   document.body.appendChild(box);
-  setTimeout(() => box.remove(), 1000);
+  setTimeout(() => box.remove(), 1100);
 }

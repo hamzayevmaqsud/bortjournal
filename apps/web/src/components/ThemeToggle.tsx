@@ -41,5 +41,7 @@ export function LighthouseToggle({ className = '', onSaved }: { className?: stri
   return <button type="button" className={`login-mark-btn ${dark ? 'night' : ''} ${className}`} onClick={flip} data-hint="Нажми — сменит тему"
     aria-label={dark ? 'Маяк: включить светлую тему' : 'Маяк: включить тёмную тему'} title={dark ? 'Светлая тема' : 'Тёмная тема'}>
     <img className="login-mark" src="/favicon.svg" alt="" />
+    {/* при наведении — маленькое солнце или луна: видно, что маяк переключает тему */}
+    <span className="lm-hint" aria-hidden="true"><Icon name={dark ? 'sun' : 'moon'} /></span>
   </button>;
 }

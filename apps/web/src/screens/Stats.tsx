@@ -2,7 +2,7 @@
  * «Статистика» (Pro): обзор (оценка дня, календарь с кольцами, год клетками, дни недели, рекорды), еда, тело,
  * итог недели и достижения. Цифры считает сервер (/api/stats/*, /api/awards) по правилам старого журнала.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { addDays, parseDay } from '@bortjournal/core';
 import { api, ApiError } from '../lib/api';
 import { fmt, fmt1, num, plural } from '../lib/format';
@@ -353,6 +353,14 @@ export function Stats({ wide, tab: start, has = () => true, onBack, onOpenDay }:
   const [tab, setTab] = useState<StatsTab>(start ?? 'overview'), [n, setN] = useState(30);
   useEffect(() => { if (start) setTab(start); }, [start]);
   const pick = useCallback((t: StatsTab) => { setTab(t); buzz(6); }, []);
+  // вкладки на телефоне прокручиваются — края гаснут там, где есть ещё вкладки
+  const tabsRef = useRef<HTMLDivElement>(null), [edge, setEdge] = useState('');
+  useEffect(() => {
+    const el = tabsRef.current; if (!el) return;
+    const on = () => setEdge(`${el.scrollLeft > 4 ? 'fade-l' : ''} ${el.scrollLeft + el.clientWidth < el.scrollWidth - 4 ? 'fade-r' : ''}`);
+    on(); el.addEventListener('scroll', on, { passive: true }); addEventListener('resize', on);
+    return () => { el.removeEventListener('scroll', on); removeEventListener('resize', on); };
+  }, []);
   const sub = tab === 'overview' ? 'как ты живёшь — в цифрах' : tab === 'week' ? 'что получилось и на чём сфокусироваться' : tab === 'awards' ? '4 ступени: бронза, серебро, золото, легенда' : `последние ${n === 365 ? 'год' : `${n} дней`}`;
   return <div className="day stats-page">
     <header className="dayhead">
@@ -361,7 +369,7 @@ export function Stats({ wide, tab: start, has = () => true, onBack, onOpenDay }:
       <HelpButton tour="stats" />
     </header>
     <div className="st-bar">
-      <div className="seg-tabs" role="tablist" data-tour="stats-tabs">{TABS.filter(([, , f]) => !f || has(f)).map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => pick(k)}>{t}</button>)}</div>
+      <div ref={tabsRef} className={`seg-tabs st-tabs ${edge}`} role="tablist" data-tour="stats-tabs">{TABS.filter(([, , f]) => !f || has(f)).map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => pick(k)}>{t}</button>)}</div>
       {['food', 'body', 'study', 'money', 'books'].includes(tab) && <div className="seg-tabs sm">{[7, 30, 90, 365].map(r => <button key={r} className={r === n ? 'on' : ''} onClick={() => setN(r)}>{r === 365 ? 'год' : `${r} дн`}</button>)}</div>}
     </div>
     {tab === 'overview' && <Overview has={has} onOpenDay={onOpenDay} />}

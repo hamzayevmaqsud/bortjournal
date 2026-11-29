@@ -67,3 +67,15 @@ describe('подзадачи', () => {
     expect((await r('POST', '/api/plans/tasks', { title: 'L5', parentId: p })).statusCode).toBe(400);
   });
 });
+
+describe('«Без даты» — стабильный порядок', () => {
+  it('одинаковое время создания: порядок по id, один и тот же при каждом запросе', async () => {
+    const [u] = await conn.db.select({ id: s.users.id }).from(s.users);
+    const at = new Date('2026-01-01T10:00:00Z');
+    await conn.db.insert(s.tasks).values(['Вз', 'Аб', 'Бв', 'Гд'].map(title => ({ userId: u!.id, title, day: null, createdAt: at })));
+    const undated = async () => (await day(today)).filter((t: any) => t.day === null && ['Вз', 'Аб', 'Бв', 'Гд'].includes(t.title)).map((t: any) => t.id);
+    const first = await undated();
+    expect(first).toEqual([...first].sort());
+    for (let i = 0; i < 3; i++) expect(await undated()).toEqual(first);
+  });
+});

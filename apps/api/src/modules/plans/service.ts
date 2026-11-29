@@ -12,7 +12,7 @@ export async function plansToday({ db, userId, day, now }: DayContext) {
   await syncSeries(db, userId, now.day);
   // на «Сегодня» — задачи верхнего уровня; у задачи с подзадачами — сколько их и сколько сделано
   const ts = await db.select({ id: tasks.id, title: tasks.title, time: tasks.time, done: tasks.done, prio: tasks.prio, seriesId: tasks.seriesId })
-    .from(tasks).where(and(eq(tasks.userId, userId), eq(tasks.day, day), isNull(tasks.parentId))).orderBy(asc(tasks.done), sql`${tasks.time} nulls last`, asc(tasks.createdAt));
+    .from(tasks).where(and(eq(tasks.userId, userId), eq(tasks.day, day), isNull(tasks.parentId))).orderBy(asc(tasks.done), sql`${tasks.time} nulls last`, asc(tasks.createdAt), asc(tasks.id));
   const subs = ts.length ? await db.select({ p: tasks.parentId, n: sql<number>`count(*)::int`, d: sql<number>`count(*) filter (where ${tasks.done})::int` })
     .from(tasks).where(and(eq(tasks.userId, userId), inArray(tasks.parentId, ts.map(t => t.id)))).groupBy(tasks.parentId) : [];
   const sub = new Map(subs.map(x => [x.p!, { n: x.n, done: x.d }]));
@@ -61,7 +61,7 @@ export async function plansRoutes(app: FastifyInstance, { db }: { db: DB }) {
     const q = req.query as { from?: string; to?: string }, from = dayParam(q.from), to = dayParam(q.to);
     await syncSeries(db, uid(req), await localToday(db, uid(req)));
     const rows = await db.select().from(tasks).where(and(eq(tasks.userId, uid(req)), or(and(gte(tasks.day, from), lte(tasks.day, to)), isNull(tasks.day))))
-      .orderBy(asc(tasks.day), asc(tasks.done), sql`${tasks.time} nulls last`, asc(tasks.createdAt));
+      .orderBy(asc(tasks.day), asc(tasks.done), sql`${tasks.time} nulls last`, asc(tasks.createdAt), asc(tasks.id)); // id — чтобы одинаковое время создания не перемешивало «Без даты»
     return { items: rows.map(pub) };
   });
   app.post('/tasks', { preHandler }, async (req, reply) => {

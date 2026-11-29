@@ -8,6 +8,7 @@ import { api, fromCache, type Habit, type HabitsDay } from '../lib/api';
 import { plural } from '../lib/format';
 import { buzz } from '../lib/motion';
 import { Icon } from './Icon';
+import { useLook } from '../lib/look';
 import { useToast } from './Toasts';
 import '../styles/habits.css';
 
@@ -15,8 +16,9 @@ const SUGGEST = ['Медитация', 'Витамины', 'Без сладко�
 const colorOf = (h: Habit) => `var(--${h.color ?? 'orange'})`;
 const err = (e: unknown) => e instanceof Error ? e.message : 'Не получилось';
 
-export function Habits({ day, today, isToday, index = 8 }: { day: string; today: string; isToday: boolean; index?: number }) {
-  const toast = useToast();
+/** compact — на «Сегодня»: строки плотнее, поле новой привычки — по «+» (пока привычек нет — сразу подсказки) */
+export function Habits({ day, today, isToday, index = 8, compact = false, id }: { day: string; today: string; isToday: boolean; index?: number; compact?: boolean; id?: string }) {
+  const toast = useToast(), look = useLook(), [adding, setAdding] = useState(false);
   const [items, setItems] = useState<Habit[] | null>(null), [limit, setLimit] = useState(20);
   const [title, setTitle] = useState(''), [busy, setBusy] = useState(false), [edit, setEdit] = useState(false);
   const want = useRef(day), list = useRef<Habit[] | null>(null);
@@ -86,12 +88,14 @@ export function Habits({ day, today, isToday, index = 8 }: { day: string; today:
   };
 
   const n = items?.length ?? 0, done = items?.filter(h => h.done).length ?? 0;
-  return <section className="wc span7 c-habits" data-tour="habits" style={{ ['--i' as string]: index }} aria-labelledby="hb-h">
+  const showAdd = !compact || adding;
+  return <section id={id} className={`wc span7 c-habits ${compact ? 'hb-compact' : ''}`} data-tour="habits" style={{ ['--i' as string]: index }} aria-labelledby="hb-h">
     <div className="card-head">
       <h2 id="hb-h">Привычки</h2>
       <div className="card-actions">
         {n > 0 && !edit && <span className="count">{done} из {n}</span>}
         {n > 0 && <button className="link-btn hb-edit" onClick={() => setEdit(e => !e)} aria-pressed={edit}>{edit ? 'Готово' : 'Изменить'}</button>}
+        {compact && n > 0 && !edit && n < limit && <button className="link-btn hb-plus" onClick={() => setAdding(a => !a)} aria-expanded={adding} aria-label="Новая привычка" title="Новая привычка"><Icon name="plus" /></button>}
       </div>
     </div>
 
@@ -121,15 +125,15 @@ export function Habits({ day, today, isToday, index = 8 }: { day: string; today:
               </span>
             </div>
             <span className={`hb-streak ${h.streak ? 'hot' : ''}`} aria-label={`Серия: ${h.streak} ${plural(h.streak, 'день', 'дня', 'дней')}`}>
-              <Icon name="flame" /><b>{h.streak}</b>
+              <Icon name={look.streak} /><b>{h.streak}</b>
             </span>
           </>}
         </li>)}
       </ul>}
 
-    {items !== null && !edit && (n < limit
+    {items !== null && !edit && (showAdd || n === 0 || n >= limit) && (n < limit
       ? <form className="task-add hb-add" onSubmit={e => { e.preventDefault(); void add(title); }}>
-        <input className="in" value={title} onChange={e => setTitle(e.target.value)} maxLength={60} placeholder="Новая привычка…" aria-label="Новая привычка" />
+        <input className="in" autoFocus={compact && adding} value={title} onChange={e => setTitle(e.target.value)} maxLength={60} placeholder="Новая привычка…" aria-label="Новая привычка" />
         <button className="primary" disabled={!title.trim() || busy}><Icon name="plus" />Привычка</button>
       </form>
       : <p className="card-note">Это все {limit} привычек. Чтобы добавить новую, убери одну в архив.</p>)}

@@ -11,10 +11,12 @@ import { applyTheme, savedTheme } from './lib/theme';
 import { mobileOnly } from './lib/wide';
 import { startSky } from './lib/sky';
 import { applyLook, savedLook } from './lib/look';
+import { startSideTips } from './lib/sideTip';
 
 applyTheme(savedTheme());
 applyLook(savedLook()); // тема за уровень — сразу, до ответа сервера
 startSky();
+startSideTips(); // подписи пунктов свёрнутого меню слева
 // телефонный адрес ставится на экран «Домой» со своим началом — /m
 if (mobileOnly()) document.querySelector('link[rel="manifest"]')?.setAttribute('href', '/manifest-m.webmanifest');
 

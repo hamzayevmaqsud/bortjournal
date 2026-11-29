@@ -45,13 +45,6 @@
 .mood-note-acts .count{margin-right:auto;font-size:12px;color:var(--text-3)}
 .mood-saved{min-height:16px;margin:0;font-size:12px;color:var(--text-3)}
 
-/* утром — одна спокойная строка */
-.mood-later{padding:0;gap:0}
-.mood-later>button{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:12px 20px;font:600 14px var(--sans);color:var(--text-2);text-align:left;transition:color .2s,background .2s}
-.mood-later>button:hover{color:var(--text);background:var(--field)}
-.mood-later>button .ic{width:18px;height:18px;flex:none;color:var(--mustard)}
-.mood-later>button .ic.chev{margin-left:auto;width:16px;height:16px;color:var(--text-3)}
-.mood-later>button:focus-visible{outline:2px solid var(--orange);outline-offset:-2px}
 
 /* заморозки: в плитке серии, в календаре и итоге недели */
 .statgroup .st-fz{display:inline-flex;align-items:center;gap:3px;font-style:normal;white-space:nowrap}

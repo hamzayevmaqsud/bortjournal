@@ -8,17 +8,20 @@ import type { Task } from '../lib/api';
 import { buzz, spring } from '../lib/motion';
 import { celebrate } from '../lib/look';
 import { Icon } from './Icon';
+import { plural } from '../lib/format';
 
 const sorted = (ts: Task[]) => [...ts].sort((a, b) => Number(a.done) - Number(b.done) || (a.time ?? '99').localeCompare(b.time ?? '99'));
 
 /** draggable — задачу можно перетащить мышью на другой день (в «Планах»): id уходит в dataTransfer как text/x-task */
-export function Tasks({ tasks: all, onToggle, onOpen, onAddSub, draggable, empty = 'Задач на этот день нет. Поставить можно в «Планах».' }: { tasks: Task[]; onToggle: (id: string) => void; onOpen?: (id: string) => void; onAddSub?: (parentId: string, title: string) => Promise<void> | void; draggable?: boolean; empty?: string }) {
+/** limit — показать только столько ближайших (несделанные по времени), остальное — по «Ещё N» */
+export function Tasks({ tasks: all, onToggle, onOpen, onAddSub, draggable, limit, empty = 'Задач на этот день нет. Поставить можно в «Планах».' }: { tasks: Task[]; limit?: number; onToggle: (id: string) => void; onOpen?: (id: string) => void; onAddSub?: (parentId: string, title: string) => Promise<void> | void; draggable?: boolean; empty?: string }) {
   const box = useRef<HTMLDivElement>(null), prev = useRef(new Map<string, number>());
   // верхний уровень — задачи без родителя в этом списке; подзадачи — по родителю
   const ids = new Set(all.map(t => t.id)), tasks = all.filter(t => !t.parentId || !ids.has(t.parentId));
   const kids = new Map<string, Task[]>(); for (const t of all) if (t.parentId && ids.has(t.parentId)) kids.set(t.parentId, [...(kids.get(t.parentId) ?? []), t]);
   const [open, setOpen] = useState<Set<string>>(() => new Set()), [adding, setAdding] = useState<string | null>(null), [subTitle, setSubTitle] = useState('');
   const [order, setOrder] = useState(() => sorted(tasks).map(t => t.id));
+  const [more, setMore] = useState(false);
   const byId = new Map(tasks.map(t => [t.id, t]));
   const toggleOpen = (id: string) => setOpen(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const addSub = async (e: FormEvent, parent: string) => { e.preventDefault(); const t = subTitle.trim(); if (!t || !onAddSub) return; await onAddSub(parent, t); setSubTitle(''); setOpen(s => new Set(s).add(parent)); };
@@ -33,7 +36,7 @@ export function Tasks({ tasks: all, onToggle, onOpen, onAddSub, draggable, empty
       const m = new Map<string, number>();
       for (const n of Array.from(box.current?.children ?? []) as HTMLElement[]) m.set(n.dataset.id!, n.getBoundingClientRect().top);
       prev.current = m; setOrder(want);
-    }, 420);
+    }, 700); // галочка дорисовалась и праздник отлетел — потом задача уезжает вниз
     return () => clearTimeout(id);
   }, [tasks]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -70,7 +73,10 @@ export function Tasks({ tasks: all, onToggle, onOpen, onAddSub, draggable, empty
       </div>}
     </div>;
   };
+  const list = order.map(id => byId.get(id)).filter((t): t is Task => !!t), shown = limit && !more ? list.slice(0, limit) : list, hidden = list.length - shown.length;
   return <div className="tasks" ref={box}>
-    {order.map(id => byId.get(id)).filter((t): t is Task => !!t).map(t => row(t, 0))}
+    {shown.map(t => row(t, 0))}
+    {hidden > 0 && <button type="button" className="tasks-more" onClick={() => setMore(true)}>Ещё {hidden} {plural(hidden, 'задача', 'задачи', 'задач')}<Icon name="chev" className="ic" /></button>}
+    {more && limit !== undefined && list.length > limit && <button type="button" className="tasks-more" onClick={() => setMore(false)}>Свернуть<Icon name="chev" className="ic up" /></button>}
   </div>;
 }
