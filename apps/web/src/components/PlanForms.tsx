@@ -3,7 +3,7 @@
  * Задача — общая форма TaskForm из листа приложения. Каждая форма сама отправляет запрос и сообщает onDone.
  */
 import { useRef, useState } from 'react';
-import { addDays, parseDay } from '@bortjournal/core';
+import { addDays, parseDay, parseMonthDay } from '@bortjournal/core';
 import { api, ApiError, type Habit, type ImportantDate, type Note } from '../lib/api';
 import { MONG } from '../lib/format';
 import { g } from '../lib/gender';
@@ -171,29 +171,35 @@ export function NotesArchive({ items, today, onChanged }: { items: Note[]; today
 const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
 /** важная дата: название, число и месяц, год — по желанию; повторяется каждый год */
 export function DateForm({ date, today, onDone }: { date?: ImportantDate; today: string; onDone: () => void }) {
-  const t = parseDay(today);
-  const [v, setV] = useState({ title: date?.title ?? '', day: String(date?.day ?? t.getUTCDate()), month: String(date?.month ?? t.getUTCMonth() + 1), year: date?.year ? String(date.year) : '' });
+  // у новой даты число и месяц не подставляются сегодняшними: их выбирают или пишут в названии («… 14 марта»)
+  const [v, setV] = useState({ title: date?.title ?? '', day: date ? String(date.day) : '', month: date ? String(date.month) : '', year: date?.year ? String(date.year) : '' });
   const { busy, run } = useRun(onDone);
-  const max = new Date(Date.UTC(2024, +v.month, 0)).getUTCDate();
-  const body = { title: v.title, day: Number(v.day), month: Number(v.month), year: v.year ? Number(v.year) : null };
+  const max = v.month ? new Date(Date.UTC(2024, +v.month, 0)).getUTCDate() : 31;
+  const chosen = !!v.day && !!v.month;
+  // не выбрали в списках — дата из названия, сама дата из названия убирается
+  const fromTitle = !chosen ? parseMonthDay(v.title) : null;
+  const final = fromTitle ? { title: fromTitle.title, day: String(fromTitle.day), month: String(fromTitle.month), year: fromTitle.year && !v.year ? String(fromTitle.year) : v.year } : v;
+  const body = { title: final.title, day: Number(final.day), month: Number(final.month), year: final.year ? Number(final.year) : null };
+  const ready = chosen || !!fromTitle;
   const apply = (s: Suggestion) => {
     if (s.kind === 'title') setV(x => ({ ...x, title: s.title.slice(0, 120) }));
     else if (s.kind === 'as' && s.action.type === 'date') { const a = s.action; setV(x => ({ ...x, title: a.title.slice(0, 120), day: String(a.day), month: String(a.month), year: a.year ? String(a.year) : x.year })); }
     else return run(runAll(s), 'Записано');
   };
-  return <form className="form" onSubmit={e => { e.preventDefault(); run(() => date ? api(`/api/plans/dates/${date.id}`, { method: 'PUT', body }) : api('/api/plans/dates', { method: 'POST', body }), date ? 'Сохранено' : `Запомнил${g('', 'а')}: ${v.title.trim()} — ${v.day} ${MONG[+v.month - 1]}`); }}>
+  return <form className="form" onSubmit={e => { e.preventDefault(); if (!ready) return; run(() => date ? api(`/api/plans/dates/${date.id}`, { method: 'PUT', body }) : api('/api/plans/dates', { method: 'POST', body }), date ? 'Сохранено' : `Запомнил${g('', 'а')}: ${final.title.trim()} — ${final.day} ${MONG[+final.month - 1]}`); }}>
     <label className="fld"><span>Что за дата</span><span className="with-mic"><input className="in" required maxLength={120} autoComplete="off" autoFocus={!date} placeholder="День рождения дочки 2 октября" value={v.title} onChange={e => setV(x => ({ ...x, title: e.target.value }))} />
       <MicButton context="date" label="Надиктовать дату" onText={t => setV(x => ({ ...x, title: appendText(x.title, t).slice(0, 120) }))} /></span></label>
     {!date && <Review text={v.title} context="date" today={today} onApply={apply} />}
     <div className="grid3f">
-      <label className="fld"><span>Число</span><select className="in" value={Math.min(+v.day, max)} onChange={e => setV(x => ({ ...x, day: e.target.value }))}>{Array.from({ length: max }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></label>
-      <label className="fld"><span>Месяц</span><select className="in" value={v.month} onChange={e => setV(x => ({ ...x, month: e.target.value, day: String(Math.min(+x.day, new Date(Date.UTC(2024, +e.target.value, 0)).getUTCDate())) }))}>{MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select></label>
+      <label className="fld"><span>Число</span><select className="in" value={v.day ? Math.min(+v.day, max) : ''} onChange={e => setV(x => ({ ...x, day: e.target.value }))}>{!v.day && <option value="" disabled>—</option>}{Array.from({ length: max }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></label>
+      <label className="fld"><span>Месяц</span><select className="in" value={v.month} onChange={e => setV(x => ({ ...x, month: e.target.value, day: x.day && String(Math.min(+x.day, new Date(Date.UTC(2024, +e.target.value, 0)).getUTCDate())) }))}>{!v.month && <option value="" disabled>—</option>}{MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select></label>
       <label className="fld"><span>Год <small>по желанию</small></span><input className="in" inputMode="numeric" maxLength={4} placeholder="2019" value={v.year} onChange={e => setV(x => ({ ...x, year: e.target.value.replace(/\D/g, '') }))} /></label>
     </div>
+    {!chosen && <p className="hint" role="status" style={{ textAlign: 'left', margin: 0 }}>{fromTitle ? `Дата из названия: ${fromTitle.day} ${MONG[fromTitle.month - 1]}${fromTitle.year ? ` ${fromTitle.year}` : ''} — «${fromTitle.title}»` : 'Выбери число и месяц — или напиши их в названии, например «14 марта»'}</p>}
     <p className="hint" style={{ textAlign: 'left', margin: 0 }}>Повторяется каждый год. С годом видно, сколько исполнится. В сам день — напоминание утром, если напоминания включены.</p>
     <div className="row-btns">
       {date && <button type="button" className="danger" disabled={busy} onClick={() => run(() => api(`/api/plans/dates/${date.id}`, { method: 'DELETE' }), 'Дата удалена')}>Удалить</button>}
-      <button className="primary" disabled={busy}>{date ? 'Сохранить' : 'Запомнить'}</button>
+      <button className="primary" disabled={busy || !ready}>{date ? 'Сохранить' : 'Запомнить'}</button>
     </div>
   </form>;
 }

@@ -94,3 +94,20 @@ function nextDate(today: string, month: number, dayOfMonth: number) {
   }
   return null;
 }
+
+/**
+ * Число и месяц (и год, если есть) из названия важной даты: «День рождения мамы 14 марта» → 14.03, название «День рождения мамы».
+ * Понимает «14 марта», «14 марта 1965», «14 марта 1965 года», «14.03», «14.03.1965», «14/03». Без даты — null.
+ * 29 февраля — можно (повторяется каждый год, в невисокосный — 28-го).
+ */
+export function parseMonthDay(text: string): { title: string; day: number; month: number; year: number | null } | null {
+  const s = ` ${text} `;
+  let m = re('(\\d{1,2})\\s+(январ|феврал|март|апрел|ма|июн|июл|август|сентябр|октябр|ноябр|декабр)[аяеьй]?(?:\\s+(\\d{4})(?:\\s*(?:г\\.?|года?))?)?').exec(s);
+  let day = 0, month = 0, year: number | null = null;
+  if (m) { day = +m[1]!; month = MONTHS.indexOf(m[2]!.toLowerCase()) + 1; year = m[3] ? +m[3] : null; }
+  else if ((m = re('(\\d{1,2})[./](\\d{1,2})(?:[./](\\d{4}))?').exec(s))) { day = +m[1]!; month = +m[2]!; year = m[3] ? +m[3] : null; }
+  if (!m || month < 1 || month > 12 || day < 1 || day > new Date(Date.UTC(2024, month, 0)).getUTCDate()) return null;
+  if (year !== null && (year < 1900 || year > 2200)) year = null;
+  const rest = (s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length)).replace(/\s+/g, ' ').replace(/\s+([,.!?])/g, '$1').replace(/^[\s,.\-–—]+|[\s,\-–—]+$/g, '').trim();
+  return { title: rest || text.trim(), day, month, year };
+}

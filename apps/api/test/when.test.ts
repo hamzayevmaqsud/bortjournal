@@ -1,6 +1,6 @@
 /** Разбор «когда» из текста задачи: день, время и чистое название */
 import { describe, expect, it } from 'vitest';
-import { parseWhen } from '@bortjournal/core';
+import { parseMonthDay, parseWhen } from '@bortjournal/core';
 
 const T = '2026-10-26'; // понедельник
 describe('parseWhen', () => {
@@ -44,5 +44,22 @@ describe('parseWhen: повтор', () => {
   });
   it('без повтора слова не трогает', () => {
     expect(parseWhen('Купить подарок каждому', T)).toEqual({ title: 'Купить подарок каждому', day: null, time: null });
+  });
+});
+
+describe('parseMonthDay', () => {
+  it('число и месяц словами — из названия', () => {
+    expect(parseMonthDay('День рождения мамы 14 марта')).toEqual({ title: 'День рождения мамы', day: 14, month: 3, year: null });
+    expect(parseMonthDay('14 мая годовщина свадьбы')).toEqual({ title: 'годовщина свадьбы', day: 14, month: 5, year: null });
+    expect(parseMonthDay('ДР папы 2 октября 1965 года')).toEqual({ title: 'ДР папы', day: 2, month: 10, year: 1965 });
+  });
+  it('цифрами и 29 февраля', () => {
+    expect(parseMonthDay('Юбилей 14.03.1990')).toEqual({ title: 'Юбилей', day: 14, month: 3, year: 1990 });
+    expect(parseMonthDay('Свадьба 29/02')).toEqual({ title: 'Свадьба', day: 29, month: 2, year: null });
+  });
+  it('без даты и с неверной датой — null', () => {
+    expect(parseMonthDay('День рождения мамы')).toBeNull();
+    expect(parseMonthDay('Праздник 31 апреля')).toBeNull();
+    expect(parseMonthDay('Купить 3 майки')).toBeNull();
   });
 });
