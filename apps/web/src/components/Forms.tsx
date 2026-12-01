@@ -92,22 +92,38 @@ const WDS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
  * Задача. С набором «Цели и повторы» — ещё цель (из целей недели, месяца, квартала и года этого дня) и повтор.
  * Новая задача с повтором — это серия; у задачи серии правка повтора меняет все будущие задачи.
  */
-export function TaskForm({ day, task, plans = false, onDone }: { day: string | null; task?: TaskFull; plans?: boolean; onDone: () => void }) {
-  const [v, setV] = useState({ title: task?.title ?? '', day: task ? task.day : day, time: task?.time ?? '', prio: task?.prio ?? false, note: task?.note ?? '', goalId: task?.goalId ?? '' });
+const DURS = [15, 30, 45, 60, 90];
+/** длительность: чипы и своё число минут; пусто — не задана */
+export function MinutesField({ value, onChange, label = 'Длительность' }: { value: string; onChange: (v: string) => void; label?: string }) {
+  return <div className="fld"><span>{label}</span>
+    <div className="chips dur-chips">{DURS.map(m => <button type="button" key={m} className={`chip ${value === String(m) ? 'on' : ''}`} aria-pressed={value === String(m)} onClick={() => onChange(value === String(m) ? '' : String(m))}>{m < 60 ? `${m} мин` : m === 60 ? '1 ч' : '1,5 ч'}</button>)}
+      <input className="in dur-in" inputMode="numeric" value={value} onChange={e => onChange(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="мин" aria-label={`${label}, минут`} /></div></div>;
+}
+
+export function TaskForm({ day, time, task, plans = false, onDone }: { day: string | null; time?: string; task?: TaskFull; plans?: boolean; onDone: () => void }) {
+  const [v, setV] = useState({ title: task?.title ?? '', day: task ? task.day : day, time: task?.time ?? time ?? '', minutes: task?.minutes ? String(task.minutes) : '', prio: task?.prio ?? false, note: task?.note ?? '', goalId: task?.goalId ?? '' });
+  const [subs, setSubs] = useState<string[]>([]);
   const [rep, setRep] = useState<{ kind: RepeatKind | ''; days: number[] }>({ kind: '', days: [] }), [series, setSeries] = useState<{ text: string; rule: { kind: RepeatKind; days?: number[] } } | null>(null);
   const [goals, setGoals] = useState<Goal[]>([]);
   const { busy, run } = useSubmit(onDone);
   const days = Array.from({ length: 7 }, (_, k) => { const d = new Date(); d.setDate(d.getDate() + k); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
   useEffect(() => { if (!plans) return; const ref = v.day ?? days[0]!; api<{ items: Goal[] }>(`/api/plans/goals?from=${ref}&to=${ref}`).then(r => setGoals(r.items), () => {}); }, [plans, v.day]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (plans && task?.seriesId) api<any>(`/api/plans/series/${task.seriesId}`).then(s => { setSeries(s); setRep({ kind: s.rule.kind, days: s.rule.days ?? [] }); }, () => {}); }, [plans, task?.seriesId]);
-  const body = { ...v, time: v.time || null, goalId: v.goalId || null };
+  const body = { ...v, time: v.time || null, minutes: v.minutes ? Number(v.minutes) : null, goalId: v.goalId || null };
   const repBody = () => ({ ...body, rule: { kind: rep.kind, days: rep.days }, startOn: v.day });
   const submit = () => {
     if (plans && rep.kind && !task) return run(() => api('/api/plans/series', { method: 'POST', body: repBody() }), 'Повторяющаяся задача добавлена');
-    if (plans && task?.seriesId && series && rep.kind && (rep.kind !== series.rule.kind || rep.days.join() !== (series.rule.days ?? []).join() || v.title !== task.title || v.time !== (task.time ?? '') || v.prio !== task.prio))
+    // описание повтора — общее для всех его задач (иначе следующие повторы приходили без него)
+    if (plans && task?.seriesId && series && rep.kind && (rep.kind !== series.rule.kind || rep.days.join() !== (series.rule.days ?? []).join() || v.title !== task.title || v.time !== (task.time ?? '') || v.prio !== task.prio || v.note !== (task.note ?? '') || v.minutes !== (task.minutes ? String(task.minutes) : '')))
       return run(() => api(`/api/plans/series/${task.seriesId}`, { method: 'PUT', body: repBody() }), 'Все будущие повторы изменены');
     if (plans && task && !task.seriesId && rep.kind) return run(async () => { await api(`/api/plans/series`, { method: 'POST', body: repBody() }); await api(`/api/plans/tasks/${task.id}`, { method: 'DELETE' }); }, 'Теперь задача повторяется');
-    return run(() => task ? api(`/api/plans/tasks/${task.id}`, { method: 'PUT', body }) : api('/api/plans/tasks', { method: 'POST', body }), task ? 'Сохранено' : 'Задача добавлена');
+    // новая задача с подзадачами: сначала задача, потом шаги к ней
+    const steps = subs.map(x => x.trim()).filter(Boolean);
+    return run(async () => {
+      if (task) return api(`/api/plans/tasks/${task.id}`, { method: 'PUT', body });
+      const t = await api<{ id?: string }>('/api/plans/tasks', { method: 'POST', body });
+      if (t.id) for (const title of steps) await api('/api/plans/tasks', { method: 'POST', body: { title, parentId: t.id } });
+    }, task ? 'Сохранено' : steps.length ? `Задача и ${steps.length} ${steps.length === 1 ? 'подзадача' : steps.length < 5 ? 'подзадачи' : 'подзадач'}` : 'Задача добавлена');
   };
   const [subTitle, setSubTitle] = useState('');
   const addSub = () => { const t = subTitle.trim(); if (!t || !task) return; void run(() => api('/api/plans/tasks', { method: 'POST', body: { title: t, parentId: task.id } }), 'Подзадача добавлена'); };
@@ -118,16 +134,23 @@ export function TaskForm({ day, task, plans = false, onDone }: { day: string | n
       {!rep.kind && <button type="button" className={`chip ${!v.day ? 'on' : ''}`} onClick={() => setV(x => ({ ...x, day: null, time: '' }))}>Без даты</button>}</div>
     <div className="grid2">
       <label className="fld"><span>Время</span><input className="in" type="time" value={v.time} disabled={!v.day} onChange={e => setV(x => ({ ...x, time: e.target.value }))} /></label>
-      <div className="fld"><span>Важность</span><button type="button" className={`chip ${v.prio ? 'on' : ''}`} style={{ padding: '13px' }} onClick={() => setV(x => ({ ...x, prio: !x.prio }))}>! Важная</button></div>
+      <div className="fld"><span>Важность</span><button type="button" className={`chip ${v.prio ? 'on' : ''}`} aria-pressed={v.prio} style={{ padding: '13px' }} onClick={() => setV(x => ({ ...x, prio: !x.prio }))}>! Важная</button></div>
     </div>
+    <MinutesField value={v.minutes} onChange={m => setV(x => ({ ...x, minutes: m }))} />
     {plans && goals.length > 0 && <label className="fld"><span>Цель</span><select className="in" value={v.goalId} onChange={e => setV(x => ({ ...x, goalId: e.target.value }))}><option value="">— без цели —</option>{goals.map(g => <option key={g.id} value={g.id}>{goalName(g)}</option>)}</select></label>}
     {plans && v.day && <div className="fld"><span>{series ? `Повтор · сейчас ${series.text}` : 'Повтор'}</span>
       <div className="chips">{(['', ...REPEAT_KINDS] as const).map(r => (!series || r) && <button type="button" key={r || 'none'} className={`chip ${rep.kind === r ? 'on' : ''}`} onClick={() => setRep(x => ({ ...x, kind: r }))}>{r ? REPEAT_NAMES[r] : 'Не повторять'}</button>)}</div>
       {rep.kind === 'days' && <div className="chips" style={{ marginTop: 8 }}>{WD_ORDER.map(w => <button type="button" key={w} className={`chip ${rep.days.includes(w) ? 'on' : ''}`} onClick={() => setRep(x => ({ ...x, days: x.days.includes(w) ? x.days.filter(d => d !== w) : [...x.days, w] }))}>{WDS[w]}</button>)}</div>}
       {rep.kind === 'days' && !rep.days.length && <small className="form-err">Выбери дни недели</small>}
-      {series && <small className="hint" style={{ textAlign: 'left' }}>Название, время, важность и повтор меняются у всех будущих задач этой серии. Заметка и цель — только у этой.</small>}
+      {series && <small className="hint" style={{ textAlign: 'left' }}>Название, время, длительность, важность, описание и повтор меняются у всех будущих задач этой серии. Цель — только у этой.</small>}
     </div>}
-    <label className="fld"><span>Заметка</span><textarea className="in" rows={2} value={v.note} onChange={e => setV(x => ({ ...x, note: e.target.value }))} placeholder="Детали, ссылки" /></label>
+    <label className="fld"><span>Описание</span><textarea className="in" rows={2} value={v.note} onChange={e => setV(x => ({ ...x, note: e.target.value }))} placeholder="Детали, ссылки" /></label>
+    {/* шаги новой задачи — сразу в форме (у повтора подзадач нет: они у каждой задачи свои) */}
+    {!task && !rep.kind && <div className="fld"><span>Подзадачи</span>
+      {subs.map((x, i) => <div key={i} className="sub-form task-sub"><input className="in" value={x} autoFocus={i === subs.length - 1 && !x} onChange={e => setSubs(s => s.map((y, j) => j === i ? e.target.value : y))} placeholder={`Шаг ${i + 1}`} aria-label={`Подзадача ${i + 1}`} autoComplete="off"
+        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (x.trim()) setSubs(s => [...s, '']); } }} />
+        <button type="button" className="ico" aria-label={`Убрать подзадачу ${i + 1}`} onClick={() => setSubs(s => s.filter((_, j) => j !== i))}><Icon name="trash" /></button></div>)}
+      <button type="button" className="add-row" onClick={() => setSubs(s => [...s, ''])}><Icon name="plus" />Подзадача</button></div>}
     {/* подзадача — отсюда: на телефоне «+» в строке задачи скрыт (наведения нет, кнопка мешала времени) */}
     {task && !task.done && <div className="fld"><span>Подзадача</span><div className="sub-form task-sub">
       <input className="in" value={subTitle} onChange={e => setSubTitle(e.target.value)} placeholder="Добавить шаг к этой задаче" aria-label={`Новая подзадача к «${task.title}»`} autoComplete="off"

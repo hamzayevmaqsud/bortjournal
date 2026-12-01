@@ -61,7 +61,7 @@ export function Tasks({ tasks: all, onToggle, onOpen, onAddSub, draggable, limit
         {sub && sub.n > 0 && (ch.length
           ? <button type="button" className={`sub-n ${sub.done === sub.n ? 'all' : ''}`} onClick={() => toggleOpen(t.id)} aria-expanded={isOpen} aria-label={`Подзадачи: ${sub.done} из ${sub.n}`}>{sub.done}/{sub.n}<Icon name="chev" className={`ic ${isOpen ? 'up' : ''}`} /></button>
           : <span className={`sub-n ${sub.done === sub.n ? 'all' : ''}`} title="Подзадачи — в «Планах»">{sub.done}/{sub.n}</span>)}
-        {t.time && <span className="meta">{t.time}</span>}
+        {(t.time || t.minutes) && <span className="meta">{t.time}{t.time && t.minutes ? ' · ' : ''}{t.minutes ? (t.minutes < 60 ? `${t.minutes} мин` : `${Math.floor(t.minutes / 60)} ч${t.minutes % 60 ? ` ${t.minutes % 60} мин` : ''}`) : ''}</span>}
         {onAddSub && depth < 4 && !t.done && <button type="button" className="sub-add" onClick={() => { setAdding(adding === t.id ? null : t.id); setSubTitle(''); }} aria-label={`Подзадача к «${t.title}»`} title="Добавить подзадачу"><Icon name="plus" /></button>}
       </div>
       {isOpen && <div className="subs">

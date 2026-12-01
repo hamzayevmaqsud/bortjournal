@@ -11,6 +11,16 @@ export const habits = pgTable('habits', {
   /** ключ цвета из палитры (orange, water, steps…); null — по порядку */
   color: text('color'),
   sort: integer('sort').notNull().default(0),
+  /** что за привычка — по желанию */
+  note: text('note'),
+  /** дни недели (0 — вс … 6 — сб); null — каждый день */
+  days: integer('days').array(),
+  /** с какого дня (до него привычки в дне нет); null — с создания */
+  startOn: date('start_on', { mode: 'string' }),
+  /** сколько минут занимает; null — не задано */
+  minutes: integer('minutes'),
+  /** своё фото вместо значка: ключ файла вне базы */
+  photoKey: text('photo_key'),
   /** в архиве — не в списке и не в лимите; отметки остаются для истории */
   archivedAt: timestamp('archived_at', { withTimezone: true }),
   createdAt: createdAt()

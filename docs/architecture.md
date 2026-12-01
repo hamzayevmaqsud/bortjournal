@@ -22,8 +22,9 @@ docs/           этот файл
 | study  | study_sessions, study_srs, study_quizzes, study_time, study_materials, study_questions, study_answers, study_note_log |
 | budget | budget_settings, budget_entries |
 | books  | books, book_quotes, book_reading_log |
-| plans  | plan_goals, plan_task_series, plan_tasks |
+| plans  | plan_goals, plan_task_series, plan_tasks, plan_notes, plan_dates |
 | body   | body_days |
+| habits | habits, habit_checks |
 
 Правила (проверяет `test/boundaries.test.ts`):
 

@@ -6,13 +6,13 @@
  * GET /calendar/<ключ>.ics — подписка для «Календаря» iPhone: задачи с датой, напоминание за N минут.
  * Заметки: «Входящие» в «Планах».
  */
-import { and, asc, desc, eq, gte, isNotNull, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNotNull, lte, or, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { addDays, isDay, localNow, parseDay } from '@bortjournal/core';
 import { recordEvent } from '../../core/events.js';
 import { AI, aiEnabled, gemini } from '../../core/gemini.js';
 import { ConsentError, takeAi } from '../../core/ai-quota.js';
-import { bad, idParam, notFound, uid } from '../../core/http.js';
+import { bad, dayParam, idParam, notFound, uid } from '../../core/http.js';
 import { profiles, users } from '../../core/schema.js';
 import { bearerOf, userByToken } from '../../core/tokens.js';
 import type { DB } from '../../db/index.js';
@@ -112,21 +112,41 @@ export async function captureRoutes(app: FastifyInstance, { db }: { db: DB }) {
       return reply.code(201).send({ kind: 'task', heard: p.heard, task: { id: t!.id, title: t!.title, day: t!.day, time: t!.time },
         message: `Задача «${t!.title}» — ${when}.${t!.time && lead ? ` Напомню за ${lead} минут.` : ''}` });
     }
-    const [n] = await db.insert(notes).values({ userId, text: p.details ? `${p.title}\n${p.details}` : p.title, source: audio || req.headers.authorization ? 'voice' : 'manual' }).returning();
+    const [n] = await db.insert(notes).values({ userId, day: now.day, text: p.details ? `${p.title}\n${p.details}` : p.title, source: audio || req.headers.authorization ? 'voice' : 'manual' }).returning();
     return reply.code(201).send({ kind: 'note', heard: p.heard, note: { id: n!.id, text: n!.text }, message: `Заметка записана: «${n!.text.slice(0, 80)}».${why}` });
   });
 
-  /* ---------- заметки ---------- */
-  app.get('/notes', { preHandler: who }, async req => ({ items: await db.select().from(notes).where(eq(notes.userId, uid(req))).orderBy(asc(notes.done), desc(notes.createdAt)).limit(200) }));
+  /* ---------- заметки-стикеры ---------- */
+  const NOTE_COLORS = ['yellow', 'pink', 'blue', 'green', 'orange'];
+  const colorOf = (v: unknown) => v === null || v === undefined || v === '' ? null : NOTE_COLORS.includes(String(v)) ? String(v) : (() => { throw bad('Неизвестный цвет заметки.'); })();
+  const dayOrNull = (v: unknown) => v === null || v === undefined || v === '' ? null : dayParam(v);
+  // ?day= — что видно в этот день (с day по until, не сделанные); ?archive=1 — сделанные и истёкшие; без них — все, как раньше
+  app.get('/notes', { preHandler: who }, async req => {
+    const q = req.query as { day?: string; archive?: string }, userId = uid(req);
+    if (q.day !== undefined) {
+      const d = dayParam(q.day);
+      return { day: d, items: await db.select().from(notes).where(and(eq(notes.userId, userId), eq(notes.done, false), sql`(${notes.day} is null or ${notes.day} <= ${d}::date)`, sql`(${notes.until} is null or ${notes.until} >= ${d}::date)`)).orderBy(desc(notes.createdAt)).limit(200) };
+    }
+    if (q.archive) {
+      const today = (await nowOf(userId)).day;
+      return { items: await db.select().from(notes).where(and(eq(notes.userId, userId), or(eq(notes.done, true), sql`${notes.until} < ${today}::date`))).orderBy(desc(notes.createdAt)).limit(200) };
+    }
+    return { items: await db.select().from(notes).where(eq(notes.userId, userId)).orderBy(asc(notes.done), desc(notes.createdAt)).limit(200) };
+  });
   app.post('/notes', { preHandler: who }, async (req, reply) => {
-    const text = String((req.body as { text?: unknown } | undefined)?.text ?? '').trim().slice(0, 4000); if (!text) throw bad('Напиши заметку.');
-    const [n] = await db.insert(notes).values({ userId: uid(req), text }).returning();
+    const b = (req.body ?? {}) as { text?: unknown; day?: unknown; until?: unknown; color?: unknown }, userId = uid(req);
+    const text = String(b.text ?? '').trim().slice(0, 4000); if (!text) throw bad('Напиши заметку.');
+    const day = dayOrNull(b.day) ?? (await nowOf(userId)).day, until = dayOrNull(b.until);
+    if (until && until < day) throw bad('«Действует до» — не раньше дня заметки.');
+    const [n] = await db.insert(notes).values({ userId, text, day, until, color: colorOf(b.color) }).returning();
     return reply.code(201).send(n);
   });
   app.put('/notes/:id', { preHandler: who }, async (req, reply) => {
-    const b = (req.body ?? {}) as { text?: unknown; done?: unknown }, set: Partial<typeof notes.$inferInsert> = {};
+    const b = (req.body ?? {}) as { text?: unknown; done?: unknown; until?: unknown; color?: unknown }, set: Partial<typeof notes.$inferInsert> = {};
     if (typeof b.text === 'string') { const t = b.text.trim().slice(0, 4000); if (!t) throw bad('Заметка пустая.'); set.text = t; }
     if (typeof b.done === 'boolean') set.done = b.done;
+    if ('until' in b) set.until = dayOrNull(b.until);
+    if ('color' in b) set.color = colorOf(b.color);
     const [n] = await db.update(notes).set(set).where(and(eq(notes.userId, uid(req)), eq(notes.id, idParam((req.params as any).id)))).returning();
     return n ?? notFound(reply);
   });

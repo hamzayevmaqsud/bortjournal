@@ -9,7 +9,7 @@ import { addDays, isDay, isPeriodKey, localNow, PERIOD_KINDS, PERIOD_PARENT, per
 import { requireUser } from '../../core/auth.js';
 import { requirePro } from '../../core/billing.js';
 import { recordEvents, removeEvents } from '../../core/events.js';
-import { bad, dayParam, hmParam, idParam, notFound, uid } from '../../core/http.js';
+import { bad, dayParam, hmParam, idParam, minutesParam, notFound, uid } from '../../core/http.js';
 import { users } from '../../core/schema.js';
 import type { DB, Tx } from '../../db/index.js';
 import { goals, taskSeries, tasks } from './schema.js';
@@ -22,7 +22,7 @@ export async function syncSeries(db: Tx, userId: string, today: string, only?: s
   const ss = await db.select().from(taskSeries).where(only ? and(eq(taskSeries.userId, userId), eq(taskSeries.id, only)) : eq(taskSeries.userId, userId));
   if (!ss.length) return 0;
   const rows = ss.flatMap(s => Array.from({ length: AHEAD }, (_, k) => addDays(today, k)).filter(d => repeatHits(s, d))
-    .map(d => ({ userId, seriesId: s.id, title: s.title, day: d, time: s.time, prio: s.prio, goalId: s.goalId, note: s.note, createdOn: today })));
+    .map(d => ({ userId, seriesId: s.id, title: s.title, day: d, time: s.time, minutes: s.minutes, prio: s.prio, goalId: s.goalId, note: s.note, createdOn: today })));
   if (!rows.length) return 0;
   const made = await db.insert(tasks).values(rows).onConflictDoNothing().returning();
   if (made.length) await recordEvents(db, made.map(t => ({ userId, module: 'plans' as const, kind: 'task', refId: t.id, day: t.day!, time: t.time, title: t.title, value: 0, unit: 'done' })));
@@ -117,9 +117,9 @@ export async function goalRoutes(app: FastifyInstance, { db }: { db: DB }) {
   /* ---------- повторы ---------- */
   const seriesBody = async (userId: string, b: Record<string, unknown>) => {
     const title = String(b.title ?? '').trim().slice(0, 200); if (!title) throw bad('Напиши, что нужно сделать.');
-    return { title, time: hmParam(b.time), prio: !!b.prio, note: String(b.note ?? '').trim().slice(0, 2000) || null, goalId: (await ownGoal(userId, b.goalId))?.id ?? null, rule: ruleOf(b.rule) };
+    return { title, time: hmParam(b.time), minutes: minutesParam(b.minutes), prio: !!b.prio, note: String(b.note ?? '').trim().slice(0, 2000) || null, goalId: (await ownGoal(userId, b.goalId))?.id ?? null, rule: ruleOf(b.rule) };
   };
-  const pubSeries = (s: typeof taskSeries.$inferSelect) => ({ id: s.id, title: s.title, time: s.time, prio: s.prio, note: s.note, goalId: s.goalId, rule: s.rule, startOn: s.startOn, text: repeatText(s) });
+  const pubSeries = (s: typeof taskSeries.$inferSelect) => ({ id: s.id, title: s.title, time: s.time, minutes: s.minutes, prio: s.prio, note: s.note, goalId: s.goalId, rule: s.rule, startOn: s.startOn, text: repeatText(s) });
   // все повторы — для списка «Повторяются» в «Планах» (закончившиеся — нет)
   app.get('/series', { preHandler }, async req => {
     const rows = await db.select().from(taskSeries).where(and(eq(taskSeries.userId, uid(req)), sql`(${taskSeries.endOn} is null or ${taskSeries.endOn} >= current_date)`)).orderBy(sql`${taskSeries.time} nulls last`, taskSeries.title);
