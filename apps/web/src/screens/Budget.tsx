@@ -4,7 +4,7 @@
  * ежемесячные платежи «к оплате», траты по дням и по категориям. Глаз в шапке размывает все суммы.
  */
 import { useQuick } from '../lib/quick';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { addDays, CURRENCIES, defaultCurrency, guessCat, parseAmount } from '@bortjournal/core';
 import { api, ApiError } from '../lib/api';
 import { num, plural } from '../lib/format';
@@ -189,14 +189,26 @@ export function Budget({ wide, version, onBack, onChanged, quick }: { wide: bool
   useEffect(() => { load(); }, [load, version]);
   useQuick(quick, !!o, () => { const i = document.querySelector<HTMLInputElement>('.screen[data-pos="center"] .m-amount input'); i?.scrollIntoView({ block: 'center', behavior: 'smooth' }); i?.focus({ preventScroll: true }); });
   const done = () => { setSheet(null); load(); onChanged(); };
-  const remove = async (e: any) => { try { await api(`/api/budget/entries/${e.id}`, { method: 'DELETE' }); toast('Запись удалена'); done(); } catch (x) { toast(errText(x), { err: true }); } };
+  // удаление — как в «Еде»: сразу с экрана, на сервер — через 5 секунд, если не нажали «Вернуть»
+  const gone = useRef(new Set<string>()), [, force] = useState(0);
+  const remove = (e: any, label: string) => {
+    gone.current.add(e.id); force(x => x + 1); buzz(14);
+    const tm = setTimeout(async () => {
+      try { await api(`/api/budget/entries/${e.id}`, { method: 'DELETE' }); await load(); onChanged(); }
+      catch (x) { toast(errText(x), { err: true }); }
+      finally { gone.current.delete(e.id); force(x => x + 1); }
+    }, 5000);
+    toast(`«${label}» удалено`, { undo: () => { clearTimeout(tm); gone.current.delete(e.id); force(x => x + 1); } });
+  };
+  // отметку «оплачено»/«пропущен» можно снять сразу из уведомления (расход, если был, уходит вместе с ней)
+  const unmark = (d: Due) => async () => { try { await api(`/api/budget/recurring/${d.id}/mark/${d.month}`, { method: 'DELETE' }); load(); onChanged(); } catch (x) { toast(errText(x), { err: true }); } };
   const editCat = async (cat: Cat | null, kind: 'out' | 'in', from: SheetState = null) => {
     if (!pal) try { const r = await api<{ icons: string[]; colors: string[] }>('/api/budget/categories'); setPal({ icons: r.icons, colors: r.colors }); } catch (x) { toast(errText(x), { err: true }); return; }
     setBack(from); setSheet({ cat, kind });
   };
   const catDone = () => { load(); setSheet(back); setBack(null); };
-  const pay = async (d: Due) => { try { await api(`/api/budget/recurring/${d.id}/pay`, { method: 'POST', body: { month: d.month } }); buzz([8, 30, 8]); toast(hidden ? `«${d.title}» записан` : `«${d.title}» −${money(d.amount, o.settings.currency)}`); done(); } catch (x) { toast(errText(x), { err: true }); } };
-  const skip = async (d: Due) => { try { await api(`/api/budget/recurring/${d.id}/skip`, { method: 'POST', body: { month: d.month } }); toast('В этом месяце пропущен'); done(); } catch (x) { toast(errText(x), { err: true }); } };
+  const pay = async (d: Due) => { try { await api(`/api/budget/recurring/${d.id}/pay`, { method: 'POST', body: { month: d.month } }); buzz([8, 30, 8]); toast(hidden ? `«${d.title}» записан` : `«${d.title}» −${money(d.amount, o.settings.currency)}`, { undo: unmark(d) }); done(); } catch (x) { toast(errText(x), { err: true }); } };
+  const skip = async (d: Due) => { try { await api(`/api/budget/recurring/${d.id}/skip`, { method: 'POST', body: { month: d.month } }); toast('В этом месяце пропущен', { undo: unmark(d) }); done(); } catch (x) { toast(errText(x), { err: true }); } };
 
   const eye = <button className={`nav eye ${hidden ? 'on' : ''}`} onClick={() => { setHidden(!hidden); buzz(6); }} aria-pressed={hidden} aria-label={hidden ? 'Показать суммы' : 'Скрыть суммы'} title={hidden ? 'Показать суммы' : 'Скрыть суммы'}><Icon name={hidden ? 'eyeOff' : 'eye'} /></button>;
   const head = <header className="dayhead">
@@ -210,6 +222,7 @@ export function Budget({ wide, version, onBack, onChanged, quick }: { wide: bool
   if (!o.configured) return <div className="day budget-page">{head}<section className="wc" data-tour="bud-setup"><div className="card-head"><h2>Сколько у тебя на месяц?</h2></div>
     <p className="card-note">Журнал разделит сумму на дни и каждый день будет показывать, сколько можно потратить. Потратил меньше — остаток перейдёт на следующие дни, перерасход — завтрашний лимит станет меньше.</p><Setup onDone={done} /></section></div>;
 
+  const ops = o.ops.filter((x: any) => !gone.current.has(x.id));
   const cats: Cat[] = o.categories ?? [], cur = o.settings.currency, d = o.day, isToday = d === o.now, over = o.leftToday < 0, k = o.allow ? Math.min(1, o.today / o.allow) : o.today ? 1 : 0;
   const title = sheet === 'settings' ? 'Настройки бюджета' : sheet === 'cats' ? 'Категории' : sheet && 'cat' in sheet ? (sheet.cat ? 'Категория' : 'Новая категория') : sheet && 'rec' in sheet ? (sheet.rec ? 'Платёж' : 'Ежемесячный платёж') : 'Запись';
   return <div className="day budget-page">
@@ -220,7 +233,7 @@ export function Budget({ wide, version, onBack, onChanged, quick }: { wide: bool
       <button onClick={() => setDay(addDays(d, 1))} aria-label="Следующий день"><Icon name="chev" /></button></div></div>
     <div className="wgrid">
       <section className={`wc span12 bud-hero ${over ? 'over' : ''}`} data-tour="bud-hero">
-        <span className="meter bud-ring"><Arc size={150} sw={14} color={over ? 'var(--bad)' : 'var(--money)'} p={k} /><em>{Math.round(k * 100)}%<small>потрачено</small></em></span>
+        <span className="meter bud-ring"><Arc size={150} sw={14} color={over ? 'var(--bad)' : 'var(--money)'} p={k} /><em><span className={mb}>{Math.round(k * 100)}%</span><small>потрачено</small></em></span>
         <div className="bud-main">
           <span className="ov-k">{over ? 'Перерасход' : isToday ? 'Сегодня можно потратить' : d > o.now ? 'В этот день можно будет' : 'В этот день оставалось'}</span>
           <b className={`bud-v ${mb}`}>{over ? '−' : ''}{money(Math.abs(o.leftToday), cur)}</b>
@@ -235,11 +248,11 @@ export function Budget({ wide, version, onBack, onChanged, quick }: { wide: bool
       {o.recurring && <Recurring r={o.recurring} cats={cats} cur={cur} mb={mb} today={o.now} onPay={pay} onSkip={skip} onEdit={x => setSheet({ rec: x })} />}
       <section className="wc span5" data-tour="bud-add"><div className="card-head"><h2>Записать</h2><button className="btn-accent" onClick={() => setSheet('cats')}><Icon name="palette" />Категории</button></div>
         <EntryForm day={d} cur={cur} cats={cats} hidden={hidden} onNewCat={kind => editCat(null, kind)} onDone={done} /></section>
-      <section className="wc span7" data-tour="bud-list"><div className="card-head"><h2>{isToday ? 'Сегодня' : human(d)}</h2>{o.ops.length > 0 && <span className="count">{o.ops.length} {plural(o.ops.length, 'запись', 'записи', 'записей')}</span>}</div>
-        {o.ops.length ? <ul className="m-list">{o.ops.map((x: any) => { const c = catOf(cats, x.kind, x.category); return <li key={x.id} className="m-row">
+      <section className="wc span7" data-tour="bud-list"><div className="card-head"><h2>{isToday ? 'Сегодня' : human(d)}</h2>{ops.length > 0 && <span className="count">{ops.length} {plural(ops.length, 'запись', 'записи', 'записей')}</span>}</div>
+        {ops.length ? <ul className="m-list">{ops.map((x: any) => { const c = catOf(cats, x.kind, x.category); return <li key={x.id} className="m-row">
           <span className="bc-ic sm" style={{ ['--dot' as string]: c.color }} aria-hidden="true">{c.icon}</span><button className="m-txt" onClick={() => setSheet({ entry: x })}><b>{x.note || c.name}</b><span>{x.note ? c.name : ''}{x.note && x.time ? ' · ' : ''}{x.time ?? ''}</span></button>
           <b className={`m-sum ${x.kind === 'in' ? 'in' : ''} ${mb}`}>{x.kind === 'in' ? '+' : '−'}{money(x.amount, cur)}</b>
-          <button className="ico" onClick={() => setSheet({ entry: x })} aria-label="Изменить"><Icon name="edit" /></button><button className="ico del" onClick={() => remove(x)} aria-label="Удалить">×</button></li>; })}</ul>
+          <button className="ico" onClick={() => setSheet({ entry: x })} aria-label="Изменить"><Icon name="edit" /></button><button className="ico del" onClick={() => remove(x, x.note || c.name)} aria-label="Удалить">×</button></li>; })}</ul>
           : <p className="card-note">{isToday ? 'Сегодня трат ещё нет.' : 'В этот день записей нет.'}</p>}
       </section>
       <section className="wc span7"><div className="card-head"><h2>По дням</h2></div>
@@ -247,7 +260,7 @@ export function Budget({ wide, version, onBack, onChanged, quick }: { wide: bool
         <p className="card-note">Линия — ровный лимит <span className={mb}>{money(o.base, cur)}</span> в день. В среднем тратишь <span className={mb}>{money(o.avgPerDay, cur)}</span> в день.</p></section>
       <section className="wc span5" data-tour="bud-cats"><div className="card-head"><h2>Куда уходят деньги</h2></div>
         {o.byCat.length ? <div className="macro-wrap"><Donut parts={o.byCat.map((x: any) => ({ name: x.name, v: x.sum, color: x.color }))} center={<><b className={mb}>{money(o.spent, cur)}</b><small>за месяц</small></>} />
-          <ul className="macro-list">{o.byCat.map((x: any) => <li key={x.key}><i style={{ background: x.color }} /><span>{x.icon ? `${x.icon} ` : ''}{x.name}</span><b className={mb}>{money(x.sum, cur)}</b><em>{Math.round(x.sum / o.spent * 100)}%</em></li>)}</ul></div>
+          <ul className="macro-list">{o.byCat.map((x: any) => <li key={x.key}><i style={{ background: x.color }} /><span>{x.icon ? `${x.icon} ` : ''}{x.name}</span><b className={mb}>{money(x.sum, cur)}</b><em className={mb}>{Math.round(x.sum / o.spent * 100)}%</em></li>)}</ul></div>
           : <p className="card-note">Траты за месяц появятся здесь.</p>}</section>
     </div>
     <Sheet open={!!sheet} onClose={() => { setSheet(null); setBack(null); }} title={title}>
