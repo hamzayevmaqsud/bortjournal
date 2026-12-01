@@ -159,11 +159,14 @@ export function Plans({ today, sub, version, active = true, goalsAt, onAdd, onOp
         {hasTasks && <div className="np-col np-tasks">
           {(() => {
             // одна плоскость: задачи дня, «без даты» (с пометкой) и повторы, которых в этот день нет (бледнее, в конце)
-            const both = [...list, ...undated], noDate = new Set(undated.map(t => t.id)), allTop = top.length + undatedTop, allDone = done + undated.filter(t => !t.parentId && t.done).length;
+            const both = [...list, ...undated], noDate = new Set(undated.map(t => t.id)), allTop = top.length + undatedTop;
             const here = new Set(list.filter(t => t.repeat).map(t => t.title.toLowerCase())), rest = series.filter(x => !here.has(x.title.toLowerCase()));
             if (!allTop && !rest.length) return null;
             return <section className={`np-sec np-box day-panel ${day === today ? 'is-today' : ''} ${over === 'none' ? 'drop' : ''}`} {...drop(null)} data-tour="plans-day" aria-labelledby="np-day">
-              <div className="np-h"><h2 id="np-day">{dayTitle(day, today)}</h2>{allTop > 0 && <small className={allDone === allTop ? 'all' : ''}>{allDone} из {allTop}</small>}</div>
+              <div className="np-h"><h2 id="np-day">{dayTitle(day, today)}</h2>{/* счёт — как в полосе недели: только задачи этого дня; «без даты» — отдельной пометкой */}
+                {allTop > 0 && <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 8 }}>
+                  {top.length > 0 && <small className={done === top.length ? 'all' : ''}>{done} из {top.length}</small>}
+                  {undatedTop > 0 && <small className="np-nodate">+{undatedTop} без даты</small>}</span>}</div>
               {items === null ? <div className="skel" style={{ height: 90 }} /> : allTop > 0 && <Tasks draggable tasks={both} undated={noDate} onAddSub={addSub} onToggle={toggle} onOpen={id => openTask(id, noDate.has(id) ? undated : list)} />}
               {rest.length > 0 && <div className="series-l">{rest.map(x => <div key={x.id} className="series-r">
                 <Icon name="repeat" className="ic" /><span className="mid"><b>{x.title}</b><small>{x.text}{x.time ? ` · ${x.time.slice(0, 5)}` : ''}</small></span>
