@@ -1,6 +1,7 @@
 /**
- * «Цели» — отдельный раздел (раньше вкладка в «Планах»). Набор «Цели и повторы»: цели на неделю, месяц, квартал и год
- * с прогрессом по задачам и подцелям, календарь месяца (день открывает «Планы»). Без набора — карточка Pro.
+ * Цели живут внутри «Планов»: полоса GoalsStrip на «Стене» (неделя, месяц, квартал, год с прогрессом)
+ * и полный вид Goals — периоды, цели с прогрессом по задачам и подцелям, календарь месяца (день открывает «Стену»).
+ * Набор «Цели и повторы»; без него — карточка Pro. Старые ссылки #goals ведут сюда же (App.tsx).
  */
 import { useCallback, useEffect, useState } from 'react';
 import { addDays, mondayOf, parseDay, PERIOD_ACC, PERIOD_KINDS, PERIOD_NAMES, PERIOD_PARENT, periodKey, periodLabel, periodRange, shiftPeriod, type PeriodKind } from '@bortjournal/core';
@@ -9,7 +10,8 @@ import { can } from '../lib/features';
 import { plural } from '../lib/format';
 import { buzz } from '../lib/motion';
 import { Icon } from '../components/Icon';
-import { HelpButton } from '../components/HelpButton';
+import { Glyph } from '../components/Glyph';
+import { Arc } from '../components/Ring';
 import { Sheet } from '../components/Sheet';
 import { useToast } from '../components/Toasts';
 
@@ -43,11 +45,15 @@ function GoalForm({ g, kind, pkey, parents, onDone }: { g?: Goal; kind: PeriodKi
   </form>;
 }
 
-export function Goals({ today, sub, version, onPro, onOpenDay, onChanged }: { today: string; sub: Subscription; version: number; onPro: (what: string) => void; onOpenDay: (d: string) => void; onChanged: () => void }) {
+export function Goals({ today, sub, version, start, onPro, onOpenDay, onChanged, onBack }: {
+  today: string; sub: Subscription; version: number; start?: { kind: PeriodKind; t: number };
+  onPro: (what: string) => void; onOpenDay: (d: string) => void; onChanged: () => void; onBack: () => void;
+}) {
   const pro = can(sub, 'plans');
-  const [kind, setKind] = useState<PeriodKind>('week'), [anchor, setAnchor] = useState(today), [v, setV] = useState(0);
+  const [kind, setKind] = useState<PeriodKind>(start?.kind ?? 'week'), [anchor, setAnchor] = useState(today), [v, setV] = useState(0);
   const [goals, setGoals] = useState<Goal[]>([]), [items, setItems] = useState<TaskFull[]>([]);
   const [sheet, setSheet] = useState<null | { g?: Goal; kind: PeriodKind; key: string }>(null), [formParents, setFormParents] = useState<Goal[]>([]);
+  useEffect(() => { if (start) { setKind(start.kind); setAnchor(today); } }, [start?.t]); // eslint-disable-line react-hooks/exhaustive-deps
   const key = periodKey(kind, anchor), [from, to] = periodRange(kind, key);
   const load = useCallback(() => {
     if (!pro) return;
@@ -111,14 +117,51 @@ export function Goals({ today, sub, version, onPro, onOpenDay, onChanged }: { to
     </>;
   };
 
-  return <div className="day plans-page goals-page">
-    <header className="dayhead">
-      <div className="daytitle"><span>неделя, месяц, квартал, год</span><b>Цели</b></div>
-      <HelpButton tour="goals" />
-    </header>
+  return <div className="goals-page">
+    <div className="gp-top">
+      <button className="gp-back" onClick={onBack}><Icon name="chevL" />Планы</button>
+      <h2><Glyph name="goal" />Цели</h2>
+    </div>
     {body()}
     <Sheet open={!!sheet} onClose={() => setSheet(null)} title={sheet?.g ? 'Цель' : sheet ? `Цель на ${PERIOD_ACC[sheet.kind]}` : ''}>
       {sheet && <GoalForm key={sheet.g?.id ?? `${sheet.kind}-${sheet.key}`} g={sheet.g} kind={sheet.kind} pkey={sheet.key} parents={formParents} onDone={() => { setSheet(null); setV(x => x + 1); onChanged(); }} />}
     </Sheet>
   </div>;
+}
+
+/** цвет периода: неделя — терракота, месяц — горчица, квартал — хвоя, год — синий */
+const PC: Record<PeriodKind, string> = { week: 'var(--orange)', month: 'var(--quiz)', quarter: 'var(--gym)', year: 'var(--water)' };
+const SHORT: Record<PeriodKind, (k: string) => string> = {
+  week: k => periodLabel('week', k), month: k => periodLabel('month', k).split(' ')[0]!,
+  quarter: k => `${k.split('-Q')[1]} квартал`, year: k => `${k} год`,
+};
+/**
+ * Полоса целей на «Стене»: четыре плитки текущих периодов — кольцо среднего прогресса, «2 из 3», первая незакрытая цель.
+ * Плитка открывает полный вид целей на этом периоде. Без набора — одна строка с PRO.
+ */
+export function GoalsStrip({ today, sub, version, onOpen, onPro }: { today: string; sub: Subscription; version: number; onOpen: (k: PeriodKind) => void; onPro: (what: string) => void }) {
+  const pro = can(sub, 'plans'), [goals, setGoals] = useState<Goal[] | null>(null);
+  useEffect(() => { if (pro) api<{ items: Goal[] }>(`/api/plans/goals?from=${today}&to=${today}`).then(r => setGoals(r.items), () => setGoals([])); }, [pro, today, version]);
+  if (!pro) return <button className="gs gs-lock" onClick={() => onPro('Цели и повторы')}>
+    <span className="gs-badge"><Glyph name="goal" /></span><span className="mid"><b>Цели на неделю, месяц, квартал и год</b><small>прогресс считается по задачам сам</small></span><span className="lock">PRO</span></button>;
+  const all = goals ?? [], doneAll = all.filter(g => g.done || g.progress >= 100).length;
+  return <section className="gs" aria-labelledby="gs-h" data-tour="plans-goals">
+    <header className="gs-head">
+      <span className="gs-badge"><Glyph name="goal" /></span>
+      <h2 id="gs-h">Цели</h2>
+      <small>{all.length ? `${doneAll} из ${all.length} ${plural(all.length, 'выполнена', 'выполнены', 'выполнено')}` : 'поставь первую — на неделю или на год'}</small>
+      <button className="gs-all" onClick={() => onOpen('week')}>Все цели<Icon name="chev" /></button>
+    </header>
+    <div className="gs-row">{PERIOD_KINDS.map(k => {
+      const key = periodKey(k, today), gs = all.filter(g => g.period === k && g.periodKey === key);
+      const pct = gs.length ? Math.round(gs.reduce((a, g) => a + (g.done ? 100 : g.progress), 0) / gs.length) : 0, dn = gs.filter(g => g.done || g.progress >= 100).length;
+      const next = gs.find(g => !g.done && g.progress < 100) ?? gs[0];
+      return <button key={k} className={`gs-t ${gs.length ? '' : 'empty'}`} style={{ ['--c' as string]: PC[k] }} onClick={() => { buzz(6); onOpen(k); }}
+        aria-label={`${PERIOD_NAMES[k]}: ${gs.length ? `${dn} из ${gs.length}, ${pct}%` : 'целей нет'}`}>
+        <span className="gs-top"><span className="gs-k">{PERIOD_NAMES[k]}</span><span className="gs-p">{SHORT[k](key)}</span></span>
+        {gs.length ? <span className="gs-mid"><span className="gs-ring"><Arc size={44} sw={5} color={PC[k]} p={pct / 100} /><em>{pct >= 100 ? <Icon name="check" /> : <>{pct}<small>%</small></>}</em></span>
+          <span className="gs-txt"><b>{dn} из {gs.length}</b><small>{next ? next.title : ''}</small></span></span>
+          : <span className="gs-mid gs-add"><Icon name="plus" />Поставить цель</span>}
+      </button>; })}</div>
+  </section>;
 }

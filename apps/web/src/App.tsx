@@ -21,7 +21,6 @@ import type { Mark } from './components/Timeline';
 import { Food } from './screens/Food';
 import { InstallHelp, More, SettingsForm } from './screens/More';
 import { Plans } from './screens/Plans';
-import { Goals } from './screens/Goals';
 import { takeAuthResult } from './lib/oauth';
 import { Reminders } from './components/Reminders';
 import { VoiceCapture } from './components/Voice';
@@ -74,7 +73,7 @@ const ORDER = ['today', 'plans', 'goals', 'food', 'study', 'gym', 'budget', 'boo
 const SECTIONS: Record<string, string | null> = { goal: null, stats: null, study: 'study', gym: 'gym', budget: 'budget', books: 'books' };
 const SECTION_NAME: Record<string, string> = { study: 'Учёба', gym: 'Зал', budget: 'Бюджет', books: 'Книги' };
 // на компьютере в панели — и переехавшие разделы Pro
-const WIDE_TABS: Array<[string, string, string]> = [['today', 'today', 'Сегодня'], ['plans', 'plans', 'Планы'], ['goals', 'flag', 'Цели'], ['food', 'food', 'Еда'], ['study', 'study', 'Учёба'], ['gym', 'gym', 'Зал'], ['budget', 'money', 'Бюджет'], ['books', 'books', 'Книги'], ['goal', 'target', 'Цель'], ['stats', 'stats', 'Статистика'], ['more', 'more', 'Ещё']];
+const WIDE_TABS: Array<[string, string, string]> = [['today', 'today', 'Сегодня'], ['plans', 'plans', 'Планы'], ['food', 'food', 'Еда'], ['study', 'study', 'Учёба'], ['gym', 'gym', 'Зал'], ['budget', 'money', 'Бюджет'], ['books', 'books', 'Книги'], ['goal', 'target', 'Цель'], ['stats', 'stats', 'Статистика'], ['more', 'more', 'Ещё']];
 // разделы Pro, у которых уже есть свой экран
 const PRO_TABS: Record<string, string> = { 'Цели и повторы': 'goals', 'Цели на период': 'goals', 'Анализ еды': 'food', 'Учёба': 'study:study', 'Учёба и вопросы': 'study:study', 'Вопросы дня': 'study:quiz', 'Вопросы': 'study:quiz', 'Зал': 'gym', 'Тренировка': 'gym', 'Бюджет': 'budget', 'Трата': 'budget', 'Книги': 'books', 'Чтение': 'books', 'Цель и прогноз': 'goal', 'Цель и план': 'goal', 'Статистика': 'stats', 'Статистика и итог недели': 'stats', 'Достижения': 'stats:awards', 'Итог недели': 'stats:week' };
 // пояс телефона — серверу, чтобы «сегодня» и «сейчас» совпадали с часами человека
@@ -342,10 +341,12 @@ export function App() {
   };
   const pro = (what: string, at?: string, inDay?: string) => { if (!can(sub, what)) { open({ kind: 'paywall', focus: what }); return; } if (PRO_OPEN[what]) { const next = PRO_OPEN[what]!(at, inDay); if ((next.kind === 'ai') && !me?.profile?.settings?.aiConsent) { open({ kind: 'aiConsent', then: next }); return; } open(next); return; } if (PRO_TABS[what]) { close(); const [t, st] = PRO_TABS[what]!.split(':'); if (t === 'study') setStudyTab(st as 'study' | 'quiz'); else setStatsTab(st as StatsTab | undefined); go(t!); return; } close(); toast(`«${what}» скоро появится`); };
   const setSub = (s: Subscription) => { setMe(m => m ? { ...m, subscription: s } : m); setDays({}); if (day) loadDay(day); };
-  const [plansAt, setPlansAt] = useState<{ day: string; t: number } | null>(null);
+  // цели живут в «Планах»: go('goals') и старые ссылки #goals открывают их там
+  const [plansGoals, setPlansGoals] = useState<{ t: number } | null>(null);
   const [quick, setQuick] = useState<{ tab: string; t: number } | null>(null), [back, setBack] = useState('today'), [statsTab, setStatsTab] = useState<StatsTab | undefined>(), [studyTab, setStudyTab] = useState<'study' | 'quiz' | undefined>();
   const go = (name: string, fromHistory = false) => {
     if (name === 'add') { open({ kind: 'add' }); return; }
+    if (name === 'goals') { setPlansGoals({ t: Date.now() }); name = 'plans'; }
     // подписка кончилась — свои записи смотреть можно; не было подписки — сначала тарифы
     if (SECTIONS[name] && !can(sub, SECTIONS[name]!) && !sub.ended) { open({ kind: 'paywall', focus: SECTION_NAME[name] }); return; }
     if ((name === 'goal' || name === 'stats') && !can(sub, name)) { open({ kind: 'paywall', focus: name === 'goal' ? 'Цель и прогноз' : 'Статистика' }); return; }
@@ -456,12 +457,7 @@ export function App() {
       </section>
       <section className="screen" data-pos={pos('plans')} aria-hidden={tab !== 'plans'} inert={tab !== 'plans'}>
         <Boundary name="plans" onFeedback={() => open({ kind: 'feedback' })}>
-        {today && <Plans today={today} sub={sub} version={version} active={tab === 'plans'} at={plansAt ?? undefined} onAdd={(d, time) => open({ kind: 'task', day: d, time })} onOpen={t => open({ kind: 'task', day: t.day, task: t })} onPro={pro} onGoals={() => go('goals')} onChanged={() => { if (day) loadDay(day); }} />}
-        </Boundary>
-      </section>
-      <section className="screen" data-pos={pos('goals')} aria-hidden={tab !== 'goals'} inert={tab !== 'goals'}>
-        <Boundary name="goals" onFeedback={() => open({ kind: 'feedback' })}>
-        {today && tab === 'goals' && <Goals today={today} sub={sub} version={version} onPro={pro} onOpenDay={d => { setPlansAt({ day: d, t: Date.now() }); go('plans'); }} onChanged={() => setVersion(x => x + 1)} />}
+        {today && <Plans today={today} sub={sub} version={version} active={tab === 'plans'} goalsAt={plansGoals ?? undefined} onAdd={(d, time) => open({ kind: 'task', day: d, time })} onOpen={t => open({ kind: 'task', day: t.day, task: t })} onPro={pro} onChanged={() => { if (day) loadDay(day); }} />}
         </Boundary>
       </section>
       <section className="screen" data-pos={pos('food')} aria-hidden={tab !== 'food'} inert={tab !== 'food'}>
@@ -540,7 +536,7 @@ export function App() {
         </div>
         <button className="side-add" title="Записать · клавиша N" aria-label="Записать" aria-keyshortcuts="N" onClick={() => go('add')}><Icon name="plus" /><span>Записать</span></button>
         <div className="side-list">
-          {item(['today', 'today', 'Сегодня'])}{item(['plans', 'plans', 'Планы'])}{item(['goals', 'flag', 'Цели'])}
+          {item(['today', 'today', 'Сегодня'])}{item(['plans', 'plans', 'Планы'])}
           {mine.map(item)}
           <p className="side-h">Обзор</p>
           {item(['goal', 'target', 'Цель и вес'])}{item(['stats', 'stats', 'Статистика'])}
