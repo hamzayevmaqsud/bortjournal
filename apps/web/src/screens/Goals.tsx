@@ -154,7 +154,8 @@ export function GoalsStrip({ today, sub, version, onOpen, onPro }: { today: stri
     const pct = gs.length ? Math.round(gs.reduce((a, g) => a + (g.done ? 100 : g.progress), 0) / gs.length) : 0, dn = gs.filter(g => g.done || g.progress >= 100).length;
     return { k, key, gs, pct, dn, next: gs.find(g => !g.done && g.progress < 100) ?? gs[0] };
   });
-  const summary = all.length ? `${doneAll} из ${all.length} ${plural(all.length, 'выполнена', 'выполнены', 'выполнено')}` : 'поставь первую — на неделю или на год';
+  // на телефоне — коротко («2 из 4»), хвост «выполнены» прячется
+  const summary = all.length ? <>{doneAll} из {all.length}<span className="gs-long"> {plural(all.length, 'выполнена', 'выполнены', 'выполнено')}</span></> : 'поставь первую — на неделю или на год';
   return <section className={`gs ${open ? 'open' : ''}`} aria-labelledby="gs-h" data-tour="plans-goals">
     <header className="gs-head">
       <button className="gs-tog" onClick={flip} aria-expanded={open} aria-controls="gs-body">
@@ -166,7 +167,7 @@ export function GoalsStrip({ today, sub, version, onOpen, onPro }: { today: stri
       </button>
       <button className="gs-all" onClick={() => onOpen('week')}>Все цели<Icon name="chev" /></button>
     </header>
-    <div className="gs-body" id="gs-body" inert={!open}><div className="gs-in"><div className="gs-row">{per.map(({ k, key, gs, pct, dn, next }) => {
+    <div className="gs-body" id="gs-body" inert={!open}><div className="gs-clip"><div className="gs-row">{per.map(({ k, key, gs, pct, dn, next }) => {
       return <button key={k} className={`gs-t ${gs.length ? '' : 'empty'}`} style={{ ['--c' as string]: PC[k] }} onClick={() => { buzz(6); onOpen(k); }}
         aria-label={`${PERIOD_NAMES[k]}: ${gs.length ? `${dn} из ${gs.length}, ${pct}%` : 'целей нет'}`}>
         <span className="gs-top"><span className="gs-k">{PERIOD_NAMES[k]}</span><span className="gs-p">{SHORT[k](key)}</span></span>

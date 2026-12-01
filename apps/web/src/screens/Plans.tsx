@@ -146,7 +146,7 @@ export function Plans({ today, sub, version, active = true, goalsAt, onAdd, onOp
             {items === null ? <div className="skel" style={{ height: 90 }} /> : <Tasks draggable tasks={list} onAddSub={addSub} onToggle={toggle} onOpen={id => openTask(id, list)} />}
           </section>}
           {undatedTop > 0 && <section className={`np-sec np-box np-undated ${over === 'none' ? 'drop' : ''}`} {...drop(null)} aria-labelledby="np-undated">
-            <div className="np-h"><h2 id="np-undated"><Icon name="clock" />Без даты</h2><small>{undatedTop} {plural(undatedTop, 'задача', 'задачи', 'задач')}</small></div>
+            <div className="np-h"><h2 id="np-undated"><Glyph name="clock" />Без даты</h2><small>{undatedTop} {plural(undatedTop, 'задача', 'задачи', 'задач')}</small></div>
             <Tasks draggable tasks={undated} onAddSub={addSub} onToggle={toggle} onOpen={id => openTask(id, undated)} />
           </section>}
           {series.length > 0 && <details className="np-sec np-series">

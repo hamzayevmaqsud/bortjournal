@@ -72,9 +72,9 @@ export function WeekCal({ days, today, tasks, habits, dates, onOpenTask, onNewTa
           {layout(top.filter(t => t.day === d && t.time), habits.filter(h => h.time && plannedOn(h, d))).map(b => {
             const size = b.end - b.start <= 20 ? 'short' : b.end - b.start <= 30 ? 'half' : '';
             const style = { top: b.start / 60 * HOUR, height: Math.max(22, (b.end - b.start) / 60 * HOUR - 3), left: `calc(${b.col / b.cols * 100}% + 2px)`, width: `calc(${100 / b.cols}% - 4px)` };
-            if (b.kind === 'habit') { const h = b.h, at = hmText(h.time), tip = `${at}${h.minutes ? `–${hmOf(b.end)}` : ''} · привычка «${h.title}»`;
+            if (b.kind === 'habit') { const h = b.h, at = hmText(h.time), till = h.minutes ? `–${hmOf(b.start + h.minutes)}` : '', tip = `${at}${till} · привычка «${h.title}»`;
               return <button key={`h${h.id}`} className={`wcal-ev wcal-hev ${size}`} style={{ ...style, ['--c' as string]: habitColor(h) }} onClick={() => onOpenHabit(h)} title={tip} aria-label={tip}>
-                <b><HabitMark h={h} size={16} />{h.title}</b><small>{at}{h.minutes ? `–${hmOf(b.end)}` : ''}</small></button>; }
+                <b><HabitMark h={h} size={16} /><span>{h.title}</span></b><small>{at}{size === 'short' ? '' : till}</small></button>; }
             const t = b.t;
             return <button key={t.id} className={`wcal-ev ${t.done ? 'done' : ''} ${t.prio ? 'prio' : ''} ${size}`} style={style}
               onClick={() => onOpenTask(t)} title={`${t.time!.slice(0, 5)}–${hmOf(b.end)} ${t.title}`}>

@@ -101,8 +101,8 @@ export function HabitForm({ habit, today, onDone }: { habit?: Habit; today: stri
     </div>
     <div className="grid2">
       <label className="fld"><span>Начать с <small>по желанию</small></span><input className="in" type="date" min={habit ? undefined : today} value={v.startOn} onChange={set('startOn')} /></label>
-      <label className="fld"><span>Время <small>по желанию</small></span><span className="hf-time"><input className="in" type="time" value={v.time} onChange={set('time')} aria-label="Время привычки" />
-        {v.time && <button type="button" className="link-btn" onClick={() => setV(x => ({ ...x, time: '' }))} aria-label="Без времени">Убрать</button>}</span></label>
+      <div className="fld"><span>Время <small>по желанию</small></span><div className="hf-time"><input className="in" type="time" value={v.time} onChange={set('time')} aria-label="Время привычки (по желанию)" />
+        {v.time && <button type="button" className="link-btn" onClick={() => setV(x => ({ ...x, time: '' }))} aria-label="Без времени">Убрать</button>}</div></div>
     </div>
     <MinutesField value={v.minutes} onChange={m => setV(x => ({ ...x, minutes: m }))} />
     <div className="fld"><span>Цвет</span><div className="sw-row" role="radiogroup" aria-label="Цвет привычки">{HABIT_COLORS.map(([k, n]) => <button type="button" key={k} role="radio" aria-checked={v.color === k} aria-label={n} title={n}
