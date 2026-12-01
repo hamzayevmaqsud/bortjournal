@@ -6,6 +6,7 @@
  */
 import { useQuick } from '../lib/quick';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useStudyClock } from '../lib/studyClock';
 import { api, ApiError } from '../lib/api';
 import { fmt, fmt1, plural } from '../lib/format';
 import { headId, markTerms, mdToHtml } from '../lib/md';
@@ -233,7 +234,7 @@ function Overview({ o, open, onQuiz, onObsQuiz, onReload }: { o: any; open: (s: 
       <div className="kpi"><span>Конспектов</span><b>{o.kpi.materials}</b><small>файлы, ссылки, заметки</small></div>
       <div className="kpi"><span>Вопросов</span><b>{fmt(o.kpi.questions)}</b><small>{o.kpi.questions ? 'по выбранным конспектам' : 'только по просьбе'}</small></div>
       <div className="kpi"><span>Сегодня</span><b>{o.kpi.due}</b><small>{o.kpi.due ? plural(o.kpi.due, 'вопрос', 'вопроса', 'вопросов') + ' к повторению' : 'повторять нечего'}</small></div>
-      <div className="kpi"><span>За 7 дней</span><b>{hours(o.kpi.week)}<small>ч</small></b><small>всего {hours(o.kpi.all)} ч</small></div>
+      <div className="kpi"><span>За 7 дней</span><b>{hours(o.kpi.week)}<small>ч</small></b><small>{o.tabToday ? <span title="Время в разделе «Учёба» считается само">в разделе сегодня {fmtMin(o.tabToday)} · </span> : null}всего {hours(o.kpi.all)} ч</small></div>
     </div>
 
     <section className="wc span12"><div className="card-head"><h2>Конспекты</h2></div>
@@ -289,6 +290,8 @@ export function Study({ wide, version, tab: start, onBack, onChanged, quick }: {
   useEffect(() => { load(); }, [load, version, v]);
   useEffect(() => { if (start) setTab(start); }, [start]);
   useQuick(quick, !!o, () => { setTab('study'); setSheet({ kind: 'session' }); });
+  // время на этом экране само идёт в минуты учёбы (только пока окно активно)
+  useStudyClock(tab => setO((x: any) => x ? { ...x, tabToday: tab } : x));
   // пока ИИ составляет вопросы — обновляем прогресс
   const working = !!o && [...o.materials, ...o.notes.map((n: any) => n.material).filter(Boolean)].some((m: Material) => m.quizStatus === 'working');
   useEffect(() => { if (!working) return; const t = setInterval(() => setV(x => x + 1), 3000); return () => clearInterval(t); }, [working]);
