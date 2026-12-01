@@ -214,23 +214,20 @@ export function Plans({ today, sub, version, active = true, goalsAt, onAdd, onOp
     </>;
   };
 
-  // закреплённая шапка: прилипает к самому краю экрана (сдвиг на отступ прокручиваемого контейнера),
-  // а её высота — в --np-h: по ней ниже прилипает строка дней календаря
-  const topRef = useRef<HTMLDivElement>(null);
+  // отступ прокручиваемого контейнера — чтобы строка дней календаря прилипала к самому краю, без щели
+  const pageRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const el = topRef.current; if (!el) return;
+    const el = pageRef.current; if (!el) return;
     let sp: HTMLElement | null = el.parentElement;
     while (sp && !/(auto|scroll)/.test(getComputedStyle(sp).overflowY)) sp = sp.parentElement;
-    const pad = sp ? parseFloat(getComputedStyle(sp).paddingTop) || 0 : 0;
-    const set = () => { el.style.top = `${-pad}px`; el.parentElement?.style.setProperty('--np-h', `${Math.max(0, el.offsetHeight - pad)}px`); };
-    set(); const ro = new ResizeObserver(set); ro.observe(el); return () => ro.disconnect();
-  }, [view, goals]);
+    el.style.setProperty('--sp-pad', `${sp ? parseFloat(getComputedStyle(sp).paddingTop) || 0 : 0}px`);
+  }, [view]);
 
   // строка-молния: важная дата в выбранный день
   const flash = dates.filter(x => x.next === day);
   const dt = parseDay(day);
-  return <div className={`day plans-page np ${view === 'cal' ? 'np-cal' : ''} ${goals ? 'np-goalsview' : ''}`}>
-    <div className="np-top" ref={topRef}>
+  return <div ref={pageRef} className={`day plans-page np ${view === 'cal' ? 'np-cal' : ''} ${goals ? 'np-goalsview' : ''}`}>
+    <div className="np-top">
     <header className="dayhead np-mast">
       <div className="daytitle"><span>{cap(WDF[dt.getUTCDay()]!)}, {dt.getUTCDate()} {MONG[dt.getUTCMonth()]}<i className="np-y"> {dt.getUTCFullYear()}</i></span><b>Планы</b></div>
       <div className="np-tools">
