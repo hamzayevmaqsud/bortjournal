@@ -90,4 +90,25 @@ describe('еда Pro', () => {
     expect(a.calendar.cells.find((c: any) => c.day === '2026-10-20').kcal).toBe(440);
     expect(a.timing.slots[1]).toMatchObject({ key: 'day', pct: 100 });
   });
+  it('итоги по дням для графика: каждый день периода, нормы, кофеин и вода из напитков; проверка периода', async () => {
+    expect((await as('free', 'GET', '/api/food/series?from=2026-10-18&to=2026-10-21')).statusCode).toBe(402);
+    expect((await as('pro', 'POST', '/api/food/drinks', { day: '2026-10-21', type: 'water', ml: 500 })).statusCode).toBe(201);
+    expect((await as('pro', 'POST', '/api/food/drinks', { day: '2026-10-21', type: 'coffee', ml: 200 })).statusCode).toBe(201);
+    const r = (await as('pro', 'GET', '/api/food/series?from=2026-10-18&to=2026-10-21')).json();
+    expect(r.days.map((d: any) => d.day)).toEqual(['2026-10-18', '2026-10-19', '2026-10-20', '2026-10-21']);
+    expect(r.days[0]).toMatchObject({ logged: false, kcal: 0, fiber: null });
+    expect(r.days[2]).toMatchObject({ logged: true, kcal: 440, meals: 2, fiber: 4, caffeine: 0 });
+    expect(r.days[3].logged).toBe(true);
+    expect(r.days[3].caffeine).toBeGreaterThan(0);
+    expect(r.days[3].water).toBeGreaterThanOrEqual(500);
+    expect(r.norms).toMatchObject({ kcal: 2200, salt: 5, caffeine: 400 });
+    for (const k of ['protein', 'fat', 'carbs', 'fiber', 'sugar', 'water']) expect(r.norms[k]).toBeGreaterThan(0);
+    // по умолчанию — 30 дней до сегодня; плохой период — 400
+    expect((await as('pro', 'GET', '/api/food/series')).json().days).toHaveLength(30);
+    expect((await as('pro', 'GET', '/api/food/series?from=2026-10-21&to=2026-10-18')).statusCode).toBe(400);
+    expect((await as('pro', 'GET', '/api/food/series?from=2025-01-01&to=2026-10-18')).statusCode).toBe(400);
+    expect((await as('pro', 'GET', '/api/food/series?from=вчера')).statusCode).toBe(400);
+    // полгода — 183 дня
+    expect((await as('pro', 'GET', '/api/food/series?from=2026-04-22&to=2026-10-21')).json().days).toHaveLength(183);
+  });
 });

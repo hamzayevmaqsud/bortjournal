@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { DRINKS } from '@bortjournal/core';
+import { addDays, diffDays, DRINKS } from '@bortjournal/core';
 import { bad, dayParam, guard, hmParam, HttpError, idParam, notFound, uid } from '../../core/http.js';
 import type { DB } from '../../db/index.js';
 import { addDrink, addMeal, dayFood, deleteEntry, myFoods, updateDrink, updateMeal, type MealInput } from './service.js';
@@ -9,7 +9,7 @@ import { takeAi } from '../../core/ai-quota.js';
 import { requireUser } from '../../core/auth.js';
 import { requireFeature } from '../../core/billing.js';
 import { searchCatalog } from './catalog.js';
-import { foodAnalysis } from './analysis.js';
+import { foodAnalysis, foodDaily } from './analysis.js';
 import { userContext } from '../../core/context.js';
 
 const SLOTS = new Set(['breakfast', 'lunch', 'dinner', 'snack']), SOURCES = new Set(['manual', 'photo', 'text', 'db']);
@@ -68,6 +68,15 @@ export async function foodRoutes(app: FastifyInstance, { db }: { db: DB }) {
   app.get('/analysis', { preHandler: pro }, async req => {
     const q = req.query as { day?: string; month?: string }, ctx = await userContext(db, uid(req));
     return foodAnalysis(db, uid(req), ctx, q.day ? dayParam(q.day) : ctx.today, q.month);
+  });
+
+  // Pro: итоги по дням для графика анализа — по умолчанию 30 дней до сегодня, не больше 366
+  app.get('/series', { preHandler: pro }, async req => {
+    const q = req.query as { from?: string; to?: string }, ctx = await userContext(db, uid(req));
+    const to = q.to ? dayParam(q.to) : ctx.today, from = q.from ? dayParam(q.from) : addDays(to, -29);
+    if (from > to) throw bad('Начало периода позже конца.');
+    if (diffDays(from, to) > 365) throw bad('Период — не больше года.');
+    return foodDaily(db, uid(req), ctx, from, to);
   });
 
   // Pro: еда по фото или описанию
