@@ -581,7 +581,7 @@ export function App() {
       {sheet.kind === 'drink' && day && <DrinkForm key={sheet.drink?.id ?? 'new'} day={sheet.drink?.day ?? sheet.day ?? day} time={sheet.at} drink={sheet.drink} onDone={done} />}
       {sheet.kind === 'steps' && day && <NumberForm kind="steps" day={day} value={body?.steps || null} onDone={v => { patch(t => { if (t.parts.body) t.parts.body.steps = v ?? 0; return t; }); done(); }} />}
       {sheet.kind === 'weight' && day && <NumberForm kind="weight" day={day} value={body?.weight?.today ? body.weight.kg : null} onDone={v => { patch(t => { if (t.parts.body && v) t.parts.body.weight = { kg: v, day, today: true }; return t; }); done(); }} />}
-      {sheet.kind === 'task' && <TaskForm key={sheet.task?.id ?? `new-${sheet.day}-${sheet.time ?? ''}`} day={sheet.day} time={sheet.time} task={sheet.task} plans={can(sub, 'plans')} onDone={done} />}
+      {sheet.kind === 'task' && <TaskForm key={sheet.task?.id ?? `new-${sheet.day}-${sheet.time ?? ''}`} day={sheet.day} time={sheet.time} task={sheet.task} plans={can(sub, 'plans')} onDone={done} onChanged={refresh} />}
       {sheet.kind === 'paywall' && <Wait><Paywall sub={sub} focus={sheet.focus} onChange={setSub} onClose={close} /></Wait>}
       {sheet.kind === 'settings' && <SettingsForm me={me} onDone={s => { setMe(m => m && m.profile ? { ...m, profile: { ...m.profile, settings: s } } : m); done(); setDays({}); }} onRedo={() => { close(); setRedo(true); }} />}
       {sheet.kind === 'install' && <InstallHelp />}

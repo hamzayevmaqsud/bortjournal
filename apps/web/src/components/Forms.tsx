@@ -2,11 +2,11 @@
  * Формы в листах: приём пищи (с подсказками «моё»), напиток, шаги, вес, задача.
  * Каждая форма сама отправляет запрос и сообщает onDone — экран перечитывает день.
  */
-import { useEffect, useState } from 'react';
-import { DRINKS, PERIOD_NAMES, REPEAT_KINDS, REPEAT_NAMES, WD_ORDER, type RepeatKind } from '@bortjournal/core';
+import { useEffect, useRef, useState } from 'react';
+import { DRINKS, PERIOD_NAMES, REPEAT_KINDS, REPEAT_NAMES, WD_ORDER, parseWhen, type RepeatKind } from '@bortjournal/core';
 import { api, ApiError, type Drink, type Goal, type Meal, type TaskFull } from '../lib/api';
-import { localDay, runAction, type Suggestion } from '../lib/assist';
-import { fmt } from '../lib/format';
+import { dayWords, localDay, runAction, type Suggestion } from '../lib/assist';
+import { fmt, MONG } from '../lib/format';
 import { buzz } from '../lib/motion';
 import { useToast } from './Toasts';
 import { Icon } from './Icon';
@@ -103,16 +103,26 @@ export function MinutesField({ value, onChange, label = 'Длительност�
       <input className="in dur-in" inputMode="numeric" value={value} onChange={e => onChange(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="мин" aria-label={`${label}, минут`} /></div></div>;
 }
 
-export function TaskForm({ day, time, task, plans = false, onDone }: { day: string | null; time?: string; task?: TaskFull; plans?: boolean; onDone: () => void }) {
+/** onChanged — записали что-то, не закрывая лист (подзадачу): экран под листом перечитывается */
+export function TaskForm({ day, time, task, plans = false, onDone, onChanged }: { day: string | null; time?: string; task?: TaskFull; plans?: boolean; onDone: () => void; onChanged?: () => void }) {
   const [v, setV] = useState({ title: task?.title ?? '', day: task ? task.day : day, time: task?.time ?? time ?? '', minutes: task?.minutes ? String(task.minutes) : '', prio: task?.prio ?? false, note: task?.note ?? '', goalId: task?.goalId ?? '' });
   const [subs, setSubs] = useState<string[]>([]);
   const [rep, setRep] = useState<{ kind: RepeatKind | ''; days: number[] }>({ kind: '', days: [] }), [series, setSeries] = useState<{ text: string; rule: { kind: RepeatKind; days?: number[] } } | null>(null);
   const [goals, setGoals] = useState<Goal[]>([]);
   const { busy, run } = useSubmit(onDone);
+  const toast = useToast();
+  // день выбрали сами (чип, календарь, подсказка) — тогда «завтра»/«14 марта» в названии не трогаем
+  const [touched, setTouched] = useState(!!task);
+  const pickDay = (d: string | null) => { setTouched(true); setV(x => ({ ...x, day: d, time: d ? x.time : '' })); };
+  const [other, setOther] = useState(false), otherIn = useRef<HTMLInputElement>(null);
   const days = Array.from({ length: 7 }, (_, k) => { const d = new Date(); d.setDate(d.getDate() + k); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
   useEffect(() => { if (!plans) return; const ref = v.day ?? days[0]!; api<{ items: Goal[] }>(`/api/plans/goals?from=${ref}&to=${ref}`).then(r => setGoals(r.items), () => {}); }, [plans, v.day]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (plans && task?.seriesId) api<any>(`/api/plans/series/${task.seriesId}`).then(s => { setSeries(s); setRep({ kind: s.rule.kind, days: s.rule.days ?? [] }); }, () => {}); }, [plans, task?.seriesId]);
-  const body = { ...v, time: v.time || null, minutes: v.minutes ? Number(v.minutes) : null, goalId: v.goalId || null };
+  // день не выбран вручную, а в названии есть «когда» — берём его оттуда (как подсказка помощника, только без нажатия)
+  const w = !task && !touched && !rep.kind && v.title.trim() ? parseWhen(v.title.trim(), localDay()) : null;
+  const auto = w && !w.repeat && (w.day || (w.time && v.day && !v.time)) ? w : null;
+  const eff = auto ? { ...v, title: auto.title, day: auto.day ?? v.day, time: (!v.time && auto.time) || v.time } : v;
+  const body = { ...eff, time: eff.time || null, minutes: v.minutes ? Number(v.minutes) : null, goalId: v.goalId || null };
   const repBody = () => ({ ...body, rule: { kind: rep.kind, days: rep.days }, startOn: v.day });
   const submit = () => {
     if (plans && rep.kind && !task) return run(() => api('/api/plans/series', { method: 'POST', body: repBody() }), 'Повторяющаяся задача добавлена');
@@ -128,14 +138,23 @@ export function TaskForm({ day, time, task, plans = false, onDone }: { day: stri
       if (t.id) for (const title of steps) await api('/api/plans/tasks', { method: 'POST', body: { title, parentId: t.id } });
     }, task ? 'Сохранено' : steps.length ? `Задача и ${steps.length} ${steps.length === 1 ? 'подзадача' : steps.length < 5 ? 'подзадачи' : 'подзадач'}` : 'Задача добавлена');
   };
-  const [subTitle, setSubTitle] = useState('');
-  const addSub = () => { const t = subTitle.trim(); if (!t || !task) return; void run(() => api('/api/plans/tasks', { method: 'POST', body: { title: t, parentId: task.id } }), 'Подзадача добавлена'); };
+  // подзадача к уже созданной задаче: пишется сразу, лист не закрывается — остальные правки формы не теряются
+  const [subTitle, setSubTitle] = useState(''), [kids, setKids] = useState<TaskFull[]>([]), [subBusy, setSubBusy] = useState(false), subIn = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (!task) return; const d = task.day ?? localDay(); api<{ items: TaskFull[] }>(`/api/plans/tasks?from=${d}&to=${d}`).then(r => setKids(r.items.filter(x => x.parentId === task.id)), () => {}); }, [task?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const addSub = async () => {
+    const t = subTitle.trim(); if (!t || !task || subBusy) return;
+    setSubBusy(true);
+    try { const k = await api<TaskFull>('/api/plans/tasks', { method: 'POST', body: { title: t, parentId: task.id } }); setKids(x => [...x, k]); setSubTitle(''); buzz(8); onChanged?.(); }
+    catch (e) { toast(e instanceof ApiError ? e.message : 'Не получилось добавить подзадачу', { err: true }); }
+    finally { setSubBusy(false); subIn.current?.focus(); }
+  };
+  const far = !!eff.day && !days.includes(eff.day);
   const goalName = (g: Goal) => `${PERIOD_NAMES[g.period]}: ${g.title}`;
   // предложение помощника: поправить поля формы или записать другим видом (заметка, привычка, дата)
   const today = localDay();
   const apply = (s: Suggestion) => {
     if (s.kind === 'title') setV(x => ({ ...x, title: s.title }));
-    else if (s.kind === 'when') setV(x => ({ ...x, title: s.title, day: s.day ?? x.day ?? today, time: s.time ?? x.time }));
+    else if (s.kind === 'when') { setTouched(true); setV(x => ({ ...x, title: s.title, day: s.day ?? x.day ?? today, time: s.time ?? x.time })); }
     else if (s.kind === 'minutes') setV(x => ({ ...x, title: s.title, minutes: String(s.minutes) }));
     else if (s.kind === 'repeat') { setV(x => ({ ...x, title: s.title, day: x.day ?? today, time: s.time ?? x.time })); setRep({ kind: s.rule.kind, days: s.rule.days ?? [] }); }
     else if (s.kind === 'list') { setV(x => ({ ...x, title: s.title })); setSubs(s.items); }
@@ -145,10 +164,16 @@ export function TaskForm({ day, time, task, plans = false, onDone }: { day: stri
     <div className="with-mic"><input id="task-title" className="in" value={v.title} onChange={e => setV(x => ({ ...x, title: e.target.value }))} placeholder="Что нужно сделать?" required autoComplete="off" />
       <MicButton context="task" label="Надиктовать задачу" onText={t => setV(x => ({ ...x, title: appendText(x.title, t) }))} /></div>
     {!task && <Review text={v.title} context="task" today={today} onApply={apply} skip={plans ? [] : ['repeat']} />}
-    <div className="chips">{days.map((d, k) => <button type="button" key={d} className={`chip ${v.day === d ? 'on' : ''}`} onClick={() => setV(x => ({ ...x, day: d }))}>{k === 0 ? 'Сегодня' : k === 1 ? 'Завтра' : `${WDS[new Date(d + 'T12:00').getDay()]} ${+d.slice(8)}`}</button>)}
-      {!rep.kind && <button type="button" className={`chip ${!v.day ? 'on' : ''}`} onClick={() => setV(x => ({ ...x, day: null, time: '' }))}>Без даты</button>}</div>
+    {auto && <small className="hint" role="status" style={{ textAlign: 'left' }}>{`Из названия: ${[auto.day && dayWords(auto.day, today), !v.time && auto.time].filter(Boolean).join(', ')} — «${auto.title}»`}</small>}
+    <div className="chips">{days.map((d, k) => <button type="button" key={d} className={`chip ${eff.day === d ? 'on' : ''}`} aria-pressed={eff.day === d} onClick={() => pickDay(d)}>{k === 0 ? 'Сегодня' : k === 1 ? 'Завтра' : `${WDS[new Date(d + 'T12:00').getDay()]} ${+d.slice(8)}`}</button>)}
+      {!rep.kind && <button type="button" className={`chip ${!eff.day ? 'on' : ''}`} aria-pressed={!eff.day} onClick={() => pickDay(null)}>Без даты</button>}
+      {/* дальше недели или в прошлое — своя дата (на телефоне — системный выбор даты) */}
+      <button type="button" className={`chip ${far ? 'on' : ''}`} aria-expanded={other || far}
+        onClick={() => { setOther(true); setTimeout(() => { const el = otherIn.current; if (!el) return; el.focus(); try { el.showPicker?.(); } catch { /* не везде можно без жеста */ } }, 0); }}>
+        {far && eff.day ? `${+eff.day.slice(8)} ${MONG[+eff.day.slice(5, 7) - 1]}` : 'Другая дата…'}</button></div>
+    {(other || far) && <input ref={otherIn} className="in" type="date" value={eff.day ?? ''} aria-label="Дата задачи" onChange={e => { if (e.target.value) pickDay(e.target.value); }} />}
     <div className="grid2">
-      <label className="fld"><span>Время</span><input className="in" type="time" value={v.time} disabled={!v.day} onChange={e => setV(x => ({ ...x, time: e.target.value }))} /></label>
+      <label className="fld"><span>Время</span><input className="in" type="time" value={eff.time} disabled={!eff.day} onChange={e => setV(x => ({ ...x, time: e.target.value }))} /></label>
       <div className="fld"><span>Важность</span><button type="button" className={`chip ${v.prio ? 'on' : ''}`} aria-pressed={v.prio} style={{ padding: '13px' }} onClick={() => setV(x => ({ ...x, prio: !x.prio }))}>! Важная</button></div>
     </div>
     <MinutesField value={v.minutes} onChange={m => setV(x => ({ ...x, minutes: m }))} />
@@ -168,10 +193,12 @@ export function TaskForm({ day, time, task, plans = false, onDone }: { day: stri
         <button type="button" className="ico" aria-label={`Убрать подзадачу ${i + 1}`} onClick={() => setSubs(s => s.filter((_, j) => j !== i))}><Icon name="trash" /></button></div>)}
       <button type="button" className="add-row" onClick={() => setSubs(s => [...s, ''])}><Icon name="plus" />Подзадача</button></div>}
     {/* подзадача — отсюда: на телефоне «+» в строке задачи скрыт (наведения нет, кнопка мешала времени) */}
-    {task && !task.done && <div className="fld"><span>Подзадача</span><div className="sub-form task-sub">
-      <input className="in" value={subTitle} onChange={e => setSubTitle(e.target.value)} placeholder="Добавить шаг к этой задаче" aria-label={`Новая подзадача к «${task.title}»`} autoComplete="off"
-        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addSub(); } }} />
-      <button type="button" className="primary" disabled={!subTitle.trim() || busy} onClick={addSub} aria-label="Добавить подзадачу"><Icon name="plus" /></button>
+    {task && !task.done && <div className="fld"><span>{kids.length ? `Подзадачи · ${kids.filter(k => k.done).length} из ${kids.length}` : 'Подзадача'}</span>
+      {kids.length > 0 && <ul className="tf-kids" aria-label="Подзадачи" style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: 4 }}>{kids.map(k => <li key={k.id} style={{ display: 'flex', gap: 8, alignItems: 'baseline', fontSize: 14, color: k.done ? 'var(--text-3)' : undefined, textDecoration: k.done ? 'line-through' : undefined }}><span aria-hidden="true">{k.done ? '✓' : '·'}</span>{k.title}</li>)}</ul>}
+      <div className="sub-form task-sub">
+      <input ref={subIn} className="in" value={subTitle} onChange={e => setSubTitle(e.target.value)} placeholder="Добавить шаг к этой задаче" aria-label={`Новая подзадача к «${task.title}»`} autoComplete="off"
+        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void addSub(); } }} />
+      <button type="button" className="primary" disabled={!subTitle.trim() || busy || subBusy} onClick={() => void addSub()} aria-label="Добавить подзадачу"><Icon name="plus" /></button>
     </div></div>}
     <div className="row-btns">
       {task && <button type="button" className="danger" onClick={() => run(() => api(`/api/plans/tasks/${task.id}`, { method: 'DELETE' }), 'Задача удалена')}>{task.seriesId ? 'Удалить только эту' : 'Удалить'}</button>}
