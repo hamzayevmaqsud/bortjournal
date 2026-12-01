@@ -39,7 +39,7 @@ function dayTotals(e: E, day: string) {
     meals: ms.length, kcal: Math.round(sum(m => m.kcal) + ds.reduce((a, d) => a + d.t.kcal, 0)),
     protein: r1(sum(m => m.protein) + ds.reduce((a, d) => a + d.t.p, 0)), fat: r1(sum(m => m.fat) + ds.reduce((a, d) => a + d.t.f, 0)), carbs: r1(sum(m => m.carbs) + ds.reduce((a, d) => a + d.t.c, 0)),
     fiber: r1(sum(m => m.fiber ?? 0)), sugar: r1(sum(m => m.sugar ?? 0) + ds.reduce((a, d) => a + d.t.sugar, 0)), salt: r1(sum(m => m.salt ?? 0)),
-    nut: nutMeals.length + ds.filter(d => d.t.kcal > 0).length, entries: ms.length + ds.filter(d => d.t.kcal > 0).length,
+    nut: nutMeals.length + ds.filter(d => d.t.kcal > 0).length, nutMeals: nutMeals.length, entries: ms.length + ds.filter(d => d.t.kcal > 0).length,
     waterMl: Math.round(ds.reduce((a, d) => a + d.t.hyd, 0)), caffeine: Math.round(ds.reduce((a, d) => a + d.t.caf, 0))
   };
 }
@@ -124,13 +124,13 @@ export async function foodAnalysis(db: Tx, userId: string, ctx: { today: string;
 /** нормы для графика: у клетчатки — минимум, у сахара, соли и кофеина — потолок */
 export const seriesNorms = (N: Norms, sex: string | null) => ({ kcal: N.kcal, protein: N.protein, fat: N.fat, carbs: N.carbs, fiber: sex === 'f' ? 25 : 30, sugar: Math.round(N.kcal * 0.1 / 4), salt: 5, caffeine: CAF_MAX, water: N.water });
 
-/** итоги по каждому дню периода (до 366 дней) для графика: пустые дни — с logged: false; клетчатка/сахар/соль — null, если за день их не знаем */
+/** итоги по каждому дню периода (до 366 дней) для графика: пустые дни — с logged: false; клетчатка и соль — null без еды с этими полями, сахар — ещё и из напитков */
 export async function foodDaily(db: Tx, userId: string, ctx: { today: string; norms: Norms; sex: string | null }, from: string, to: string) {
   const e = await entries(db, userId, from, to), days = [];
   for (let d = from; d <= to; d = addDays(d, 1)) {
-    const x = dayTotals(e, d), logged = x.entries > 0 || x.waterMl > 0, nut = x.nut > 0;
+    const x = dayTotals(e, d), logged = x.entries > 0 || x.waterMl > 0, nm = x.nutMeals > 0;
     days.push({ day: d, logged, meals: x.meals, kcal: x.kcal, protein: x.protein, fat: x.fat, carbs: x.carbs,
-      fiber: nut ? x.fiber : null, sugar: nut ? x.sugar : null, salt: nut ? x.salt : null, caffeine: x.caffeine, water: x.waterMl });
+      fiber: nm ? x.fiber : null, sugar: x.nut ? x.sugar : null, salt: nm ? x.salt : null, caffeine: x.caffeine, water: x.waterMl });
   }
   return { from, to, today: ctx.today, norms: seriesNorms(ctx.norms, ctx.sex), days };
 }
