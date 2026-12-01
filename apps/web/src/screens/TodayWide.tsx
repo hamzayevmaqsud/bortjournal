@@ -208,20 +208,6 @@ export function TodayWide({ wide = true, data, day, today, sub, still, settings 
       <div className="wgrid">
         {/* компьютер: лента дня — сразу под шапкой, как раньше */}
         {wide && timeline}
-        {has('tasks') && <section id="today-tasks" className={`wc c-tasks t-tasks ${tasks.length ? '' : 'is-mock'}`} data-tour="tasks" style={{ ['--i' as string]: 0 }}>
-          <div className="card-head"><h2>Задачи</h2><div className="card-actions">{tasks.length > 0 && <span className="count">{done} из {tasks.length}</span>}<button className="btn-accent" onClick={() => onGo('plans')}>Планы</button></div></div>
-          {!tasks.length ? <Mock on label="Добавить задачу" onAdd={onTaskOpen}>
-            <div className="mock-tasks">{MOCK_TASKS.map(t => <div key={t} className="mock-task"><span /><b>{t}</b></div>)}</div>
-          </Mock> : <>
-          <TaskInput day={day} today={today} pro={can(sub, 'Цели и повторы')} onPro={onPro} wideBtn={wide} onMore={wide ? onTaskOpen : undefined} moreLabel="Время, важность, заметка"
-            onShow={() => onGo('plans')} onAdded={r => { if (!r.series && r.day === day) onTaskAdded(r.title); else onChanged?.(); }} />
-          {/* три ближайшие; остальное — по «Ещё N» */}
-          <Tasks tasks={tasks} limit={3} onToggle={onToggleTask} onOpen={() => onGo('plans')} empty="Задач на этот день нет." />
-          </>}
-        </section>}
-
-        <Habits id="today-habits" day={day} today={today} isToday={data.isToday} compact index={1} />
-
         {food && has('food') && (() => { const e = !food.kcal, f = e ? { ...food, kcal: Math.round(food.norm.kcal * 0.62), protein: Math.round(food.norm.protein * 0.6), fat: 46, carbs: 138 } : food;
           return <section id="today-food" className={`wc c-food t-food ${e ? 'is-mock' : ''}`} style={{ ['--i' as string]: 2 }}>
           <div className="card-head"><h2>Еда</h2>{!e && <div className="card-actions"><button type="button" className="link-btn food-all" onClick={() => onGo('food')} aria-label="Все приёмы пищи">Все приёмы<Icon name="chev" /></button><button className="btn-accent" onClick={onMeal}><Icon name="plus" />Приём</button></div>}</div>
@@ -268,6 +254,20 @@ export function TodayWide({ wide = true, data, day, today, sub, still, settings 
           </Mock>
           {wide && !e && <p className="card-note">{!body.steps ? 'Шаги за день ещё не записаны' : body.steps >= body.stepsGoal ? 'Цель по шагам выполнена' : `Осталось ${fmt(body.stepsGoal - body.steps)} шагов`}</p>}
         </section>; })()}
+
+        {has('tasks') && <section id="today-tasks" className={`wc c-tasks t-tasks ${tasks.length ? '' : 'is-mock'}`} data-tour="tasks" style={{ ['--i' as string]: 0 }}>
+          <div className="card-head"><h2>Задачи</h2><div className="card-actions">{tasks.length > 0 && <span className="count">{done} из {tasks.length}</span>}<button className="btn-accent" onClick={() => onGo('plans')}>Планы</button></div></div>
+          {!tasks.length ? <Mock on label="Добавить задачу" onAdd={onTaskOpen}>
+            <div className="mock-tasks">{MOCK_TASKS.map(t => <div key={t} className="mock-task"><span /><b>{t}</b></div>)}</div>
+          </Mock> : <>
+          <TaskInput day={day} today={today} pro={can(sub, 'Цели и повторы')} onPro={onPro} wideBtn={wide} onMore={wide ? onTaskOpen : undefined} moreLabel="Время, важность, заметка"
+            onShow={() => onGo('plans')} onAdded={r => { if (!r.series && r.day === day) onTaskAdded(r.title); else onChanged?.(); }} />
+          {/* три ближайшие; остальное — по «Ещё N» */}
+          <Tasks tasks={tasks} limit={3} onToggle={onToggleTask} onOpen={() => onGo('plans')} empty="Задач на этот день нет." />
+          </>}
+        </section>}
+
+        <Habits id="today-habits" day={day} today={today} isToday={data.isToday} compact index={1} />
 
         {(() => {
           // второстепенные разделы — компактными строками: одна карточка вместо четырёх
