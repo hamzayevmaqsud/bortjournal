@@ -425,3 +425,18 @@
 .day-panel .series-l{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line-2)}
 .day-panel .series-r{opacity:.78}
 .day-panel .series-r:hover{opacity:1}
+
+/* шапка «Планов» (заголовок, вид, «Создать», важная дата, цели, неделя) — закреплена сверху при прокрутке, и на стене, и в календаре */
+.np-top{position:sticky;top:0;z-index:20;display:flex;flex-direction:column;gap:10px;margin:0 -14px;padding:10px 14px 12px;
+  background:var(--bg);
+  border-bottom:1px solid transparent;transition:border-color .2s,box-shadow .2s}
+.np-top>*{margin-top:0;margin-bottom:0}
+.np-top .wk-bar,.np-top .cal-bar{margin:0}
+@supports (animation-timeline:scroll()){
+  .np-top{animation:np-stuck linear both;animation-timeline:scroll(nearest);animation-range:0 40px}
+  @keyframes np-stuck{to{border-bottom-color:var(--line);box-shadow:0 8px 24px -16px rgba(0,0,0,.35)}}
+}
+.np-top{padding-top:calc(10px + var(--np-pad,0px))}
+/* календарь: строка дней прилипает сразу под шапкой; overflow:clip вместо hidden — иначе прилипание не работает */
+.np-cal .wcal{overflow:clip}
+.np-cal .wcal-head{position:sticky;top:var(--np-h,0px);z-index:15;background:var(--card)}

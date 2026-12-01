@@ -5,7 +5,7 @@
  * Всё новое — через «Создать» (привычка, задача, заметка, важная дата); при входе кнопка коротко светится.
  * Цели — внутри «Планов»: кнопка «Цели» и плитки полосы открывают полный вид (screens/Goals.tsx), #goals ведёт сюда же.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { addDays, mondayOf, parseDay, yearlyIn, type PeriodKind } from '@bortjournal/core';
 import { api, ApiError, type Habit, type HabitsDay, type ImportantDate, type Note, type Subscription, type TaskFull } from '../lib/api';
 import { can } from '../lib/features';
@@ -120,6 +120,29 @@ export function Plans({ today, sub, version, active = true, goalsAt, onAdd, onOp
   const pick = (k: CreateKind) => { if (k === 'task') { setSheet(null); onAdd(view === 'cal' || day >= today ? day : today); return; } setSheet({ kind: k }); };
   const openTask = (id: string, list: TaskFull[]) => { const t = list.find(x => x.id === id); if (t) onOpen(t); };
 
+  /* ---------- закреплённая шапка: полоса недели (стена) и навигация календаря ---------- */
+  const weekBar = () => <>
+      <div className="wk-bar" data-tour="plans-week">
+        <button className="nav" onClick={() => setDay(addDays(day, -7))} aria-label="Прошлая неделя"><Icon name="chevL" /></button>
+        <div className="wk" role="tablist">{Array.from({ length: 7 }, (_, i) => addDays(mon, i)).map((d, i) => { const n = ofDay(d).filter(t => !t.parentId), dn = n.filter(t => t.done).length; return <button key={d} role="tab" aria-selected={d === day} className={`wk-d ${d === day ? 'on' : ''} ${d === today ? 'today' : ''} ${over === d ? 'drop' : ''}`} onClick={() => setDay(d)} {...drop(d)}>
+          <span>{d === today ? 'сег' : WD[i]}</span><b>{parseDay(d).getUTCDate()}</b><i className={n.length && dn === n.length ? 'all' : ''}>{n.length ? `${dn}/${n.length}` : '·'}</i></button>; })}</div>
+        <button className="nav" onClick={() => setDay(addDays(day, 7))} aria-label="Следующая неделя"><Icon name="chev" /></button>
+      </div>
+  </>;
+  const calBar = () => {
+    const step = wide ? 7 : 3, a = parseDay(calDays[0]!), b = parseDay(calDays[calDays.length - 1]!);
+    const label = a.getUTCMonth() === b.getUTCMonth() ? `${a.getUTCDate()}–${b.getUTCDate()} ${MONG[b.getUTCMonth()]}` : `${dShort(calDays[0]!)} – ${dShort(calDays[calDays.length - 1]!)}`;
+    const inRange = calDays.includes(today);
+    return <>
+      <div className="cal-bar">
+        <button className="nav" onClick={() => setDay(addDays(day, -step))} aria-label={wide ? 'Прошлая неделя' : 'Раньше'}><Icon name="chevL" /></button>
+        <b>{label}</b>
+        <button className="nav" onClick={() => setDay(addDays(day, step))} aria-label={wide ? 'Следующая неделя' : 'Позже'}><Icon name="chev" /></button>
+        {!inRange && <button className="btn-accent" onClick={() => setDay(today)}>Сегодня</button>}
+      </div>
+    </>;
+  };
+
   /* ---------- газета ---------- */
   const paper = () => {
     const week = Array.from({ length: 7 }, (_, i) => addDays(mon, i)), list = ofDay(day), undated = ofDay(null), top = list.filter(t => !t.parentId), done = top.filter(t => t.done).length, undatedTop = undated.filter(t => !t.parentId).length;
@@ -130,13 +153,6 @@ export function Plans({ today, sub, version, active = true, goalsAt, onAdd, onOp
     const soonest = leaves.length ? null : [...dates].sort((a, b) => a.daysLeft - b.daysLeft)[0] ?? null;
     const blank = items !== null && !hasTasks && !hasMid && !dates.length;
     return <>
-      <GoalsStrip today={today} sub={sub} version={v + version} onOpen={openGoals} onPro={onPro} />
-      <div className="wk-bar" data-tour="plans-week">
-        <button className="nav" onClick={() => setDay(addDays(day, -7))} aria-label="Прошлая неделя"><Icon name="chevL" /></button>
-        <div className="wk" role="tablist">{week.map((d, i) => { const n = ofDay(d).filter(t => !t.parentId), dn = n.filter(t => t.done).length; return <button key={d} role="tab" aria-selected={d === day} className={`wk-d ${d === day ? 'on' : ''} ${d === today ? 'today' : ''} ${over === d ? 'drop' : ''}`} onClick={() => setDay(d)} {...drop(d)}>
-          <span>{d === today ? 'сег' : WD[i]}</span><b>{parseDay(d).getUTCDate()}</b><i className={n.length && dn === n.length ? 'all' : ''}>{n.length ? `${dn}/${n.length}` : '·'}</i></button>; })}</div>
-        <button className="nav" onClick={() => setDay(addDays(day, 7))} aria-label="Следующая неделя"><Icon name="chev" /></button>
-      </div>
       {day === today && overdue.length > 0 && <div className="overdue"><span><b>Просрочено {overdue.length}</b> · {overdue.slice(0, 2).map(t => t.title).join(', ')}{overdue.length > 2 ? '…' : ''}</span><button className="btn-accent" onClick={moveOverdue}>На сегодня</button></div>}
       {blank && <p className="np-blank">Здесь соберутся задачи, привычки, заметки и важные даты. Начни с «Создать».</p>}
       <div className="np-wrap"><div className="np-cols" data-tour="plans-cols">
@@ -189,25 +205,29 @@ export function Plans({ today, sub, version, active = true, goalsAt, onAdd, onOp
 
   /* ---------- календарь ---------- */
   const cal = () => {
-    const step = wide ? 7 : 3, a = parseDay(calDays[0]!), b = parseDay(calDays[calDays.length - 1]!);
-    const label = a.getUTCMonth() === b.getUTCMonth() ? `${a.getUTCDate()}–${b.getUTCDate()} ${MONG[b.getUTCMonth()]}` : `${dShort(calDays[0]!)} – ${dShort(calDays[calDays.length - 1]!)}`;
-    const inRange = calDays.includes(today);
     return <>
-      <div className="cal-bar">
-        <button className="nav" onClick={() => setDay(addDays(day, -step))} aria-label={wide ? 'Прошлая неделя' : 'Раньше'}><Icon name="chevL" /></button>
-        <b>{label}</b>
-        <button className="nav" onClick={() => setDay(addDays(day, step))} aria-label={wide ? 'Следующая неделя' : 'Позже'}><Icon name="chev" /></button>
-        {!inRange && <button className="btn-accent" onClick={() => setDay(today)}>Сегодня</button>}
-      </div>
       <WeekCal days={calDays} today={today} tasks={items ?? []} habits={habits} dates={dates}
         onOpenTask={onOpen} onNewTask={(d, t) => onAdd(d, t)} onOpenDate={x => setSheet({ kind: 'date', date: x })} onOpenHabit={h => setSheet({ kind: 'habit', habit: h })} />
     </>;
   };
 
+  // закреплённая шапка: прилипает к самому краю экрана (сдвиг на отступ прокручиваемого контейнера),
+  // а её высота — в --np-h: по ней ниже прилипает строка дней календаря
+  const topRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = topRef.current; if (!el) return;
+    let sp: HTMLElement | null = el.parentElement;
+    while (sp && !/(auto|scroll)/.test(getComputedStyle(sp).overflowY)) sp = sp.parentElement;
+    const pad = sp ? parseFloat(getComputedStyle(sp).paddingTop) || 0 : 0;
+    const set = () => { el.style.top = `${-pad}px`; el.parentElement?.style.setProperty('--np-h', `${Math.max(0, el.offsetHeight - pad)}px`); };
+    set(); const ro = new ResizeObserver(set); ro.observe(el); return () => ro.disconnect();
+  }, [view, goals]);
+
   // строка-молния: важная дата в выбранный день
   const flash = dates.filter(x => x.next === day);
   const dt = parseDay(day);
   return <div className={`day plans-page np ${view === 'cal' ? 'np-cal' : ''} ${goals ? 'np-goalsview' : ''}`}>
+    <div className="np-top" ref={topRef}>
     <header className="dayhead np-mast">
       <div className="daytitle"><span>{cap(WDF[dt.getUTCDay()]!)}, {dt.getUTCDate()} {MONG[dt.getUTCMonth()]}<i className="np-y"> {dt.getUTCFullYear()}</i></span><b>Планы</b></div>
       <div className="np-tools">
@@ -220,6 +240,9 @@ export function Plans({ today, sub, version, active = true, goalsAt, onAdd, onOp
       <HelpButton tour={goals ? 'goals' : 'plans'} />
     </header>
     {flash.length > 0 && !goals && <p className="np-flash" role="note"><Glyph name="date" />{flash.map(x => `${x.title}${x.years ? ` · исполняется ${x.years}` : ''}`).join(' · ')}</p>}
+    {!goals && <GoalsStrip today={today} sub={sub} version={v + version} onOpen={openGoals} onPro={onPro} />}
+    {!goals && (view === 'cal' ? calBar() : weekBar())}
+    </div>
     {goals ? <Goals today={today} sub={sub} version={v + version} start={goals} onPro={onPro} onBack={() => setGoals(null)} onChanged={changed}
       onOpenDay={d => { setDay(d); setGoals(null); if (view === 'cal') pickView('paper'); }} /> : view === 'cal' ? cal() : paper()}
     <Sheet open={!!sheet} onClose={() => setSheet(null)} title={sheet ? (sheet.kind === 'habit' && sheet.habit ? sheet.habit.title : sheet.kind === 'date' && sheet.date ? 'Важная дата' : sheet.kind === 'note' && sheet.note ? 'Заметка' : SHEET_TITLE[sheet.kind] ?? '') : ''}>
