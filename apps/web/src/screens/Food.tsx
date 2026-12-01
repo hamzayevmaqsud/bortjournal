@@ -308,8 +308,8 @@ export function Food({ today, sub, version, wide, onAddMeal, onAddDrink, onMeal,
   const dt = parseDay(day), off = Math.round((dt.getTime() - parseDay(today).getTime()) / 864e5);
   const rel = off === 0 ? 'сегодня' : off === -1 ? 'вчера' : off === 1 ? 'завтра' : '';
   const add = (how: 'photo' | 'text' | 'template' | 'manual') => how === 'manual' ? onAddMeal(day) : onPro(how === 'photo' ? 'Фото и описание еды' : how === 'text' ? 'Описание еды' : 'Поиск по базе продуктов', day);
-  // из графика — к дню: наверх, к записям
-  const openDay = (d: string) => { setDay(d); buzz(6); top.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); };
+  // из графика — к дню: экран наверх, к записям (scrollIntoView сдвинул бы и саму страницу)
+  const openDay = (d: string) => { setDay(d); buzz(6); top.current?.closest('.screen')?.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
   return <div className={`day food-page2 ${wide ? '' : 'narrow'}`} ref={top}>
     <header className="fp-top">
       <div className="daytitle"><span className={off ? 'past' : ''}>{rel ? `${rel}, ` : ''}{dt.getUTCDate()} {MON[dt.getUTCMonth()]} · {WDF[dt.getUTCDay()]}</span><b>Еда</b></div>
