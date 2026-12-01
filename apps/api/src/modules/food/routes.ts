@@ -9,6 +9,7 @@ import { takeAi } from '../../core/ai-quota.js';
 import { requireUser } from '../../core/auth.js';
 import { requireFeature } from '../../core/billing.js';
 import { searchCatalog } from './catalog.js';
+import { estimateFood } from './estimate.js';
 import { foodAnalysis, foodDaily } from './analysis.js';
 import { foodInsights } from './insights.js';
 import { userContext } from '../../core/context.js';
@@ -33,6 +34,14 @@ function drinkBody(b: Record<string, unknown>) {
   const custom = type === 'custom';
   return { day: dayParam(b.day), time: hmParam(b.time), type, ml, name: custom ? String(b.name ?? '').trim().slice(0, 60) || 'Напиток' : null,
     kcalPer100: custom ? n(b.kcalPer100, 1000, 'Калории на 100 мл') : null, sugarPer100: custom ? n(b.sugarPer100, 100, 'Сахар на 100 мл') : null };
+}
+
+/** описание еды → ответ в виде распознавания, но по справочнику; чего нет в справочнике — в комментарии */
+function byReference(note: string, why: string) {
+  const all = estimateFood(note), known = all.filter(i => !i.unknown), miss = all.filter(i => i.unknown).map(i => i.name);
+  const items = known.map(i => ({ name: i.name, grams: i.grams, kcal: i.kcal, protein: i.protein, fat: i.fat, carbs: i.carbs, fiber: i.fiber ?? 0, sugar: i.sugar ?? 0, salt: i.salt ?? 0, confidence: 'medium' as const, source: 'estimate' as const }));
+  const comment = `${why}${miss.length ? ` Не нашёл: ${miss.join(', ').slice(0, 120)} — добавь «Вручную».` : ''}`;
+  return { isFood: items.length > 0, items, questions: [], comment: items.length ? comment : `${why} Ничего не нашёл в справочнике — напиши проще («гречка 200 г, грудка 150 г») или добавь «Вручную».`, local: true };
 }
 
 export async function foodRoutes(app: FastifyInstance, { db }: { db: DB }) {
@@ -96,17 +105,19 @@ export async function foodRoutes(app: FastifyInstance, { db }: { db: DB }) {
     return foodInsights(db, uid(req), ctx, from, to);
   });
 
-  // Pro: еда по фото или описанию
+  // Pro: еда по фото или описанию. Описание без ключа ИИ (или ИИ упал) — по справочнику, а не тупик
   app.post('/recognize', { preHandler: pro, bodyLimit: 12 * 1024 * 1024 }, async (req, reply) => {
-    if (!aiEnabled()) return reply.code(503).send({ error: 'Распознавание не настроено: на сервере нет ключа ИИ.' });
     const b = (req.body ?? {}) as Record<string, unknown>;
     const mime = String(b.mime ?? ''), image = typeof b.image === 'string' && b.image.length > 0 ? b.image : null, note = String(b.note ?? '').trim().slice(0, 300);
+    if (!aiEnabled() && image) return reply.code(503).send({ error: 'Распознавание фото не настроено: на сервере нет ключа ИИ. Опиши еду словами.' });
     if (image) {
       if (!/^image\/(jpeg|png|webp)$/.test(mime)) throw bad('Нужна картинка JPEG, PNG или WebP.');
       if (image.length < 100 || image.length > 11e6) throw bad('Фото пустое или слишком большое.');
     } else if (note.length < 2) throw bad('Опиши, что съел, или добавь фото.');
+    if (!aiEnabled()) return byReference(note, 'ИИ не подключён — посчитал по справочнику продуктов.');
     await takeAi(db, uid(req), 'food');
-    return recognizeFood({ image, mime, note, scale: String(b.scale ?? ''), answers: (Array.isArray(b.answers) ? b.answers : []).slice(0, 8).map(a => String(a).slice(0, 200)) });
+    try { return await recognizeFood({ image, mime, note, scale: String(b.scale ?? ''), answers: (Array.isArray(b.answers) ? b.answers : []).slice(0, 8).map(a => String(a).slice(0, 200)) }); }
+    catch (e) { if (image || !(e instanceof HttpError)) throw e; return byReference(note, `${e.message} Посчитал по справочнику продуктов.`); }
   });
 
   // Pro: фото еды в фоне — черновик приёма, разбирает воркер

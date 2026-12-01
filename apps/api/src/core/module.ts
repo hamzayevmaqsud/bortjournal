@@ -4,7 +4,7 @@
  * снаружи не импортируются — это проверяет test/boundaries.test.ts.
  */
 import type { FastifyInstance } from 'fastify';
-import type { ModuleName } from '@bortjournal/core';
+import type { MealItem, ModuleName } from '@bortjournal/core';
 import type { DB, Tx } from '../db/index.js';
 
 /** Состояние пользователя в старом журнале (data/state/<user>.json → state). Поля необязательны и не проверены */
@@ -62,7 +62,9 @@ export interface Totals { tasksDone?: number; booksDone?: number; booksOwned?: n
 export interface Nudge { key: string; kind: string; title: string; body: string; url: string; at?: number; every?: number }
 
 /** что помощнику ввода нужно знать о человеке, чтобы «отметь медитацию» и «потратил на продукты» попали в его привычку и категорию */
-export interface AssistHints { habits?: Array<{ id: string; title: string }>; categories?: Array<{ key: string; name: string; kind: 'in' | 'out' }> }
+export interface AssistHints { habits?: Array<{ id: string; title: string }>; categories?: Array<{ key: string; name: string; kind: 'in' | 'out' }>
+  /** еда по описанию без ИИ → позиции по справочнику (модуль food) */
+  food?: (text: string) => MealItem[] }
 
 export interface AppModule {
   name: ModuleName;

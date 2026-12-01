@@ -49,9 +49,15 @@ describe('еда Pro', () => {
     expect((await as('pro', 'GET', '/api/food/search?q=тушеная говядина')).json().catalog[0].name).toBe('Говядина тушёная');
     expect((await as('pro', 'GET', '/api/food/search?q=г')).json()).toEqual({ mine: [], catalog: [] });
   });
-  it('без ключа — понятная 503, с ключом — позиции и вопросы', async () => {
+  it('без ключа: фото — понятная 503, описание — по справочнику (не тупик); с ключом — позиции и вопросы', async () => {
     delete process.env.GEMINI_API_KEY;
-    expect((await as('pro', 'POST', '/api/food/recognize', { note: 'гречка с котлетой' })).statusCode).toBe(503);
+    const calls = seen.length;
+    expect((await as('pro', 'POST', '/api/food/recognize', { image: 'x'.repeat(200), mime: 'image/jpeg' })).statusCode).toBe(503);
+    const loc = (await as('pro', 'POST', '/api/food/recognize', { note: 'гречка 200 г, грудка 150 г, компот' })).json();
+    expect(loc).toMatchObject({ isFood: true, local: true, questions: [], items: [{ name: 'Гречка варёная', grams: 200, kcal: 220 }, { name: 'Куриная грудка варёная', grams: 150, kcal: 206 }] });
+    expect(loc.comment).toMatch(/справочнику/); expect(loc.comment).toContain('Компот');
+    expect((await as('pro', 'POST', '/api/food/recognize', { note: 'абракадабра' })).json()).toMatchObject({ isFood: false, items: [] });
+    expect(seen.length).toBe(calls);
     process.env.GEMINI_API_KEY = 'test-key';
     expect((await as('pro', 'POST', '/api/food/recognize', { note: '' })).statusCode).toBe(400);
     expect((await as('pro', 'POST', '/api/food/recognize', { image: 'x'.repeat(200), mime: 'image/gif' })).statusCode).toBe(400);

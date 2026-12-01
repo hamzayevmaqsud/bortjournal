@@ -2,19 +2,20 @@
  * Помощник ввода на клиенте: запрос к /api/assist, кэш проверок по тексту, подписи предложений и запись действий
  * через обычные маршруты модулей (то же, что делают формы). Ничего не пишется без «Да» или «Записать всё».
  */
-import { addDays, DRINKS, parseDay, type AssistAction, type AssistContext, type RepeatRule, type Suggestion } from '@bortjournal/core';
+import { addDays, DRINKS, parseDay, type AssistAction, type AssistContext, type LocalAs, type RepeatRule, type Suggestion } from '@bortjournal/core';
 import { api } from './api';
 import { MONG } from './format';
 
 export type { AssistAction, AssistContext, Suggestion };
-export interface AssistReply { heard: string; actions: AssistAction[]; suggestions?: Suggestion[]; via: 'ai' | 'local'; message?: string; reason?: 'consent' | 'limit' }
+/** unsure — фраза не узналась (без ИИ): клиент предлагает плитки «Еда / Вода / Задача / Заметка» */
+export interface AssistReply { heard: string; actions: AssistAction[]; suggestions?: Suggestion[]; via: 'ai' | 'local'; message?: string; reason?: 'consent' | 'limit'; unsure?: boolean }
 
 export const nowHm = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 export const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 export const toB64 = (blob: Blob) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.onerror = no; r.readAsDataURL(blob); });
 
-/** голос или текст → предложенные записи */
-export const assistCommand = (body: { text?: string; audio?: { data: string; mime: string }; day?: string; context?: AssistContext }) =>
+/** голос или текст → предложенные записи; as — записать фразу выбранным видом (без ИИ) */
+export const assistCommand = (body: { text?: string; audio?: { data: string; mime: string }; day?: string; context?: AssistContext; as?: LocalAs }) =>
   api<AssistReply>('/api/assist', { method: 'POST', body: { ...body, mode: 'command' } });
 /** надиктовать в поле: только текст */
 export const dictate = (audio: { data: string; mime: string }, context: AssistContext) =>
@@ -22,12 +23,15 @@ export const dictate = (audio: { data: string; mime: string }, context: AssistCo
 
 // проверка набранного — одна на текст и место: повторный ввод того же ничего не стоит (ответы «без согласия/лимит» не запоминаются)
 const reviews = new Map<string, Promise<AssistReply>>();
-/** проверить набранный текст ИИ; без согласия и сверх лимита сервер тихо отвечает локальными проверками (reason) */
+/**
+ * проверить набранный текст ИИ — только по явной кнопке «✨ Проверить» (стоит обращения к ИИ). Фоновые проверки — suggestLocal
+ * на клиенте, без сети. Без согласия и сверх лимита сервер тихо отвечает локальными проверками (reason)
+ */
 export function review(text: string, context: AssistContext) {
   const key = `${context}|${text.trim()}`;
   let p = reviews.get(key);
   if (!p) {
-    p = api<AssistReply>('/api/assist', { method: 'POST', body: { text, context, mode: 'review' } }).then(r => { if (r.reason) reviews.delete(key); return r; },
+    p = api<AssistReply>('/api/assist', { method: 'POST', body: { text, context, mode: 'review', explicit: true } }).then(r => { if (r.reason) reviews.delete(key); return r; },
       () => { reviews.delete(key); return { heard: text, actions: [], suggestions: [], via: 'local' as const }; });
     reviews.set(key, p); if (reviews.size > 200) reviews.delete(reviews.keys().next().value!);
   }
@@ -100,7 +104,7 @@ export async function runAction(a: AssistAction, today: string): Promise<void> {
     }
     case 'note': await api('/api/plans/notes', { method: 'POST', body: { text: a.text, day: today } }); return;
     case 'meal': await api('/api/food/meals/batch', { method: 'POST', body: { day: a.day, time: timeFor(a.day, a.time), slot: a.slot, source: 'text',
-      items: a.items.map(i => ({ ...i, name: `${i.name}${i.grams ? `, ${Math.round(i.grams)} г` : ''}` })) } }); return;
+      items: a.items.map(({ unknown: _u, ...i }) => ({ ...i, name: `${i.name}${i.grams ? `, ${Math.round(i.grams)} г` : ''}` })) } }); return;
     case 'drink': await api('/api/food/drinks', { method: 'POST', body: { day: a.day, time: timeFor(a.day, a.time), type: a.drink, ml: a.ml, ...(a.drink === 'custom' ? { name: a.name, kcalPer100: 0, sugarPer100: 0 } : {}) } }); return;
     case 'steps': await api('/api/body/day', { method: 'PUT', body: { day: a.day, steps: a.steps } }); return;
     case 'weight': await api('/api/body/day', { method: 'PUT', body: { day: a.day, weightKg: a.kg } }); return;

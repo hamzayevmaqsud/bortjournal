@@ -2,11 +2,16 @@
  * «Скажи — Lumi запишет»: одна фраза голосом или текстом → карточка с предложенными записями (каждую можно поправить или убрать)
  * → «Записать всё». Записи уходят обычными маршрутами по одной; не получилось — видно у строки, остальные не теряются.
  * SuggestLine — одна строка-предложение «Да / Оставить как есть»; Review — предложения под полем формы и «✨ Проверить».
+ * Тариф: записи платных разделов (трата — «Бюджет», учёба, повтор — «Цели и повторы») бесплатному показываются
+ * с «PRO» и ссылкой на подписку и не отправляются — подтверждение не упирается в 402 (тот же can(sub, …), что везде; в бете — всё открыто).
+ * Без ключа ИИ на сервере нет голоса и «✨ Проверить»; фраза разбирается сервером без ИИ, не узналась — плитки «Записать как…».
  */
 import { useEffect, useMemo, useState } from 'react';
-import { DRINKS, suggestLocal, type AssistAction, type AssistContext, type MealItem, type Suggestion } from '@bortjournal/core';
-import { api, ApiError } from '../lib/api';
+import { DRINKS, suggestLocal, type AssistAction, type AssistContext, type LocalAs, type MealItem, type Suggestion } from '@bortjournal/core';
+import { useAiOn } from '../lib/ai';
+import { api, ApiError, type Subscription } from '../lib/api';
 import { actionText, assistCommand, review, runAction, SLOT_NAMES, suggestionText, worthReview, type AssistReply } from '../lib/assist';
+import { can } from '../lib/features';
 import { MONG } from '../lib/format';
 import { buzz } from '../lib/motion';
 import { Icon } from './Icon';
@@ -37,7 +42,7 @@ const keyOf = (s: Suggestion) => JSON.stringify(s);
  * onApply решает, что сделать с предложением в этой форме (поменять поля или записать другим видом).
  */
 export function Review({ text, context, today, onApply, skip = [] }: { text: string; context: AssistContext; today: string; onApply: (s: Suggestion) => Promise<void> | void; skip?: Suggestion['kind'][] }) {
-  const toast = useToast(), t = text.trim();
+  const toast = useToast(), t = text.trim(), aiOn = useAiOn();
   const [ai, setAi] = useState<{ text: string; list: Suggestion[]; note?: string } | null>(null), [busy, setBusy] = useState<'check' | 'apply' | null>(null), [no, setNo] = useState<Set<string>>(new Set());
   const [slow, setSlow] = useState(t);
   useEffect(() => { const id = setTimeout(() => setSlow(t), 250); return () => clearTimeout(id); }, [t]);
@@ -56,13 +61,18 @@ export function Review({ text, context, today, onApply, skip = [] }: { text: str
   if (!t) return null;
   return <div className="as-review">
     {list.map(s => <SuggestLine key={keyOf(s)} s={s} today={today} context={context} busy={busy === 'apply'} onYes={() => void yes(s)} onNo={() => setNo(x => new Set(x).add(keyOf(s)))} />)}
-    {worthReview(t) && ai?.text !== t && <button type="button" className="as-check" disabled={!!busy} onClick={() => void check()}>{busy === 'check' ? <span className="spin" /> : '✨'} Проверить</button>}
+    {aiOn && worthReview(t) && ai?.text !== t && <button type="button" className="as-check" disabled={!!busy} onClick={() => void check()}>{busy === 'check' ? <span className="spin" /> : '✨'} Проверить</button>}
     {ai?.text === t && ai.note && !list.length && <small className="as-note" role="status">{ai.note}</small>}
   </div>;
 }
 
 /* ---------- карточка подтверждения ---------- */
 interface Row { id: number; a: AssistAction; state?: 'ok' | 'err' | 'busy'; err?: string }
+/** запись платного раздела: ключ для can(sub, …) и название для экрана подписки; null — открыто всем */
+export const proOf = (a: AssistAction): [string, string] | null =>
+  a.type === 'expense' ? ['budget', 'Бюджет'] : a.type === 'study' ? ['study', 'Учёба'] : a.type === 'task' && a.repeat ? ['plans', 'Цели и повторы'] : null;
+/** что мешает записать строку: позиция еды без калорий и т. п. */
+const missing = (a: AssistAction) => a.type === 'meal' ? a.items.find(i => i.unknown && !(i.kcal > 0)) : undefined;
 type Cats = { out: Array<{ key: string; name: string; icon: string; archived: boolean }>; in: Array<{ key: string; name: string; icon: string; archived: boolean }> };
 const r1 = (n: number) => Math.round(n * 10) / 10, dec = (n: number) => String(r1(n)).replace('.', ',');
 const scaleItem = (it: MealItem, grams: number): MealItem => {
@@ -90,7 +100,9 @@ function Fields({ a, set, today, cats }: { a: AssistAction; set: (a: AssistActio
         <input className="in sm" value={it.name} maxLength={80} aria-label="Продукт" onChange={e => set({ ...a, items: a.items.map((x, j) => j === i ? { ...x, name: e.target.value } : x) })} />
         <label className="ac-g"><input className="in sm" inputMode="numeric" value={it.grams || ''} aria-label={`Порция «${it.name}», граммов`} onChange={e => set({ ...a, items: a.items.map((x, j) => j === i ? scaleItem(x, numIn(e.target.value)) : x) })} />г</label>
         {a.items.length > 1 ? <button type="button" className="ac-x sm" aria-label={`Убрать «${it.name}»`} onClick={() => set({ ...a, items: a.items.filter((_, j) => j !== i) })}>×</button> : <span />}
-        <small className="ac-k">{it.kcal} ккал · Б {dec(it.protein)} Ж {dec(it.fat)} У {dec(it.carbs)}</small>
+        {it.unknown ? <label className="ac-k ac-est"><input className="in sm" inputMode="numeric" value={it.kcal || ''} placeholder="ккал" aria-label={`Калории «${it.name}» — оценить вручную`}
+            onChange={e => set({ ...a, items: a.items.map((x, j) => j === i ? { ...x, kcal: Math.round(numIn(e.target.value)) } : x) })} />ккал · нет в справочнике — оцени сам</label>
+          : <small className="ac-k">{it.kcal} ккал · Б {dec(it.protein)} Ж {dec(it.fat)} У {dec(it.carbs)}</small>}
       </li>)}</ul>
     </>;
     case 'drink': return <div className="ac-two">
@@ -120,12 +132,17 @@ function Fields({ a, set, today, cats }: { a: AssistAction; set: (a: AssistActio
 }
 
 /** карточка: список предложенных записей → «Записать всё» */
-export function ConfirmCard({ actions, today, onDone, onCancel }: { actions: AssistAction[]; today: string; onDone: (n: number) => void; onCancel: () => void }) {
+export function ConfirmCard({ actions, today, sub, onPro, onDone, onCancel }: { actions: AssistAction[]; today: string; sub?: Subscription | null; onPro?: (what: string) => void; onDone: (n: number) => void; onCancel: () => void }) {
   const toast = useToast();
+  // без sub (старые места) — не запираем: решит сервер
+  const locked = (a: AssistAction) => { const k = proOf(a); return !!k && !!sub && !can(sub, k[0]); };
   const [rows, setRows] = useState<Row[]>(() => actions.map((a, i) => ({ id: i, a }))), [busy, setBusy] = useState(false), [cats, setCats] = useState<Cats | null>(null);
   useEffect(() => { if (rows.some(r => r.a.type === 'expense')) api<Cats>('/api/budget/categories').then(setCats, () => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const left = rows.filter(r => r.state !== 'ok');
+  const left = rows.filter(r => r.state !== 'ok' && !locked(r.a)), shut = rows.filter(r => r.state !== 'ok' && locked(r.a));
   const save = async () => {
+    // позиция еды без калорий — сразу подсветить, а не записывать ноль
+    const holes = left.filter(r => missing(r.a));
+    if (holes.length) { setRows(x => x.map(y => { const it = missing(y.a); return it ? { ...y, state: 'err', err: `Оцени калории «${it.name}» или убери позицию.` } : y; })); return; }
     setBusy(true); let ok = 0, bad = 0;
     for (const r of left) {
       setRows(x => x.map(y => y.id === r.id ? { ...y, state: 'busy', err: undefined } : y));
@@ -139,43 +156,61 @@ export function ConfirmCard({ actions, today, onDone, onCancel }: { actions: Ass
     if (ok && bad) onDone(ok);
   };
   if (!rows.length) return <p className="hint">Нечего записывать. <button type="button" className="link-btn" onClick={onCancel}>Сказать ещё раз</button></p>;
+  const what = (a: AssistAction) => proOf(a)?.[1] ?? '';
   return <div className="ac-card">
     <ul className="ac-list" aria-label="Что записать">{rows.map(r => {
-      const [ic, c] = ICON[r.a.type];
-      return <li key={r.id} className={`ac-row ${r.state ?? ''}`}>
+      const [ic, c] = ICON[r.a.type], lock = r.state !== 'ok' && locked(r.a);
+      return <li key={r.id} className={`ac-row ${r.state ?? ''} ${lock ? 'ac-locked' : ''}`}>
         <span className="chip-ic" style={{ ['--c' as string]: c }}><Icon name={r.state === 'ok' ? 'check' : ic} /></span>
         <div className="ac-body">
-          <b className="ac-h">{NAMES[r.a.type]}{r.a.type === 'meal' && <small> · {Math.round(r.a.items.reduce((s, i) => s + i.kcal, 0))} ккал</small>}{r.a.type === 'task' && r.a.repeat && <small> · ↻ {actionText(r.a, today).split('» ')[1]}</small>}</b>
+          <b className="ac-h">{NAMES[r.a.type]}{lock && <span className="lock">PRO</span>}{r.a.type === 'meal' && <small> · {Math.round(r.a.items.reduce((s, i) => s + i.kcal, 0))} ккал</small>}{r.a.type === 'task' && r.a.repeat && <small> · ↻ {actionText(r.a, today).split('» ')[1]}</small>}</b>
           {r.state === 'ok' ? <small className="ac-done">{actionText(r.a, today)} — записано</small>
+            : lock ? <div className="ac-pro"><small>{actionText(r.a, today)}</small>
+              <small>«{what(r.a)}» — в Pro. Эта запись не уйдёт, остальные запишутся.</small>
+              <span className="as-b"><button type="button" className="btn-accent" onClick={() => onPro?.(what(r.a))}>Открыть Pro</button>
+                {r.a.type === 'task' && <button type="button" className="link-btn" onClick={() => setRows(x => x.map(y => y.id === r.id && y.a.type === 'task' ? { ...y, a: { ...y.a, repeat: null, day: y.a.day ?? today } } : y))}>Без повтора, на сегодня</button>}</span></div>
             : <fieldset disabled={busy} className="ac-f"><Fields a={r.a} today={today} cats={cats} set={a => setRows(x => x.map(y => y.id === r.id ? { ...y, a, state: undefined, err: undefined } : y))} /></fieldset>}
           {r.err && <small className="form-err" role="alert">{r.err}</small>}
         </div>
         {r.state !== 'ok' && <button type="button" className="ac-x" disabled={busy} aria-label={`Убрать: ${actionText(r.a, today)}`} onClick={() => setRows(x => x.filter(y => y.id !== r.id))}>×</button>}
       </li>;
     })}</ul>
-    {!left.length && <div className="row-btns"><button type="button" className="ghost" onClick={onCancel}>Записать ещё</button></div>}
+    {!left.length && <div className="row-btns"><button type="button" className="ghost" onClick={onCancel}>{rows.some(r => r.state === 'ok') ? 'Записать ещё' : 'Отмена'}</button></div>}
     {left.length > 0 && <div className="row-btns">
       <button type="button" className="ghost" disabled={busy} onClick={onCancel}>Отмена</button>
-      <button type="button" className="primary" disabled={busy} onClick={() => void save()}>{busy ? <span className="spin" /> : left.length === rows.length ? (rows.length === 1 ? 'Записать' : `Записать всё (${rows.length})`) : `Повторить (${left.length})`}</button>
+      <button type="button" className="primary" disabled={busy} onClick={() => void save()}>{busy ? <span className="spin" /> : left.length + shut.length === rows.length && !rows.some(r => r.state) ? (left.length === 1 ? 'Записать' : `Записать ${shut.length ? '' : 'всё '}(${left.length})`) : `Повторить (${left.length})`}</button>
     </div>}
   </div>;
 }
 
 /* ---------- «Скажи — Lumi запишет» ---------- */
-export function AssistCapture({ day, today, onDone }: { day: string; today: string; onDone: () => void }) {
-  const toast = useToast(), [text, setText] = useState(''), [res, setRes] = useState<AssistReply | null>(null), [sending, setSending] = useState(false), [n, setN] = useState(0);
-  const send = async (body: { text?: string; audio?: { data: string; mime: string } }) => {
+/** фраза не узналась без ИИ — чем записать: плитки вместо молчаливой заметки */
+const AS_TILES: Array<[LocalAs, string, string, string]> = [['meal', 'Еда', 'food', 'var(--food)'], ['drink', 'Вода', 'drop', 'var(--water)'], ['expense', 'Трата', 'money', 'var(--money)'], ['task', 'Задача', 'task', 'var(--orange)'], ['note', 'Заметка', 'note', 'var(--quiz)']];
+
+export function AssistCapture({ day, today, sub, onPro, onDone }: { day: string; today: string; sub?: Subscription | null; onPro?: (what: string) => void; onDone: () => void }) {
+  const toast = useToast(), ai = useAiOn(), [text, setText] = useState(''), [res, setRes] = useState<AssistReply | null>(null), [sending, setSending] = useState(false), [n, setN] = useState(0);
+  const send = async (body: { text?: string; audio?: { data: string; mime: string }; as?: LocalAs }) => {
     setSending(true);
-    try { const r = await assistCommand({ ...body, day }); setRes(r); setN(k => k + 1); setText(''); if (r.message) toast(r.message); }
+    try { const r = await assistCommand({ ...body, day }); setRes(r); setN(k => k + 1); setText(''); if (r.message && ai) toast(r.message); }
     catch (e) { if (!(e instanceof ApiError && e.status === 428)) toast(errText(e), { err: true }); }
     finally { setSending(false); }
   };
   const { state, sec, start, stop, cancel } = useRecorder(audio => send({ audio }));
-  const busy = sending || state === 'busy', rec = canRecord();
+  const busy = sending || state === 'busy', rec = canRecord() && ai;
   return <div className="form voice assist">
+    {!res && !ai && <p className="card-note ac-noai">ИИ не подключён: голоса нет, но фразу разберу сам — вода, шаги, вес, траты, еда по справочнику, задачи.</p>}
     {!res && <p className="card-note">Скажи как есть, можно несколько дел сразу: «На обед курица с рисом, выпил два стакана воды», «прошёл восемь тысяч шагов», «потратил 1200 на продукты», «каждый день здороваться с вахтёром». Сначала покажу, что понял, — записывается только после «Записать».</p>}
     {res && <p className="ac-heard"><small>Услышал:</small> «{res.heard}»</p>}
-    {res && <ConfirmCard key={n} actions={res.actions} today={today} onCancel={() => setRes(null)} onDone={() => onDone()} />}
+    {res?.unsure ? <div className="ac-as" role="group" aria-label="Записать как">
+        <p className="card-note">Не понял, что это. Записать как…</p>
+        <div className="ac-as-tiles">{AS_TILES.map(([k, name, ic, c]) => {
+          const lock = k === 'expense' && !!sub && !can(sub, 'budget');
+          return <button key={k} type="button" className="ac-as-tile" disabled={busy} style={{ ['--c' as string]: c }} onClick={() => lock ? onPro?.('Бюджет') : void send({ text: res.heard, as: k })}>
+            <span className="chip-ic"><Icon name={ic} /></span>{name}{lock && <span className="lock">PRO</span>}</button>;
+        })}</div>
+        <button type="button" className="link-btn" onClick={() => setRes(null)}>Сказать иначе</button>
+      </div>
+      : res && <ConfirmCard key={n} actions={res.actions} today={today} sub={sub} onPro={onPro} onCancel={() => setRes(null)} onDone={() => onDone()} />}
     {!res && rec && (state === 'rec'
       ? <div className="voice-btn rec" role="group" aria-label="Идёт запись">
         <b role="timer">Слушаю… {clock(sec)}</b>

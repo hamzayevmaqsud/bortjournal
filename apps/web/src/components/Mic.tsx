@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../lib/api';
+import { useAiOn } from '../lib/ai';
 import { dictate, toB64, type AssistContext } from '../lib/assist';
 import { buzz } from '../lib/motion';
 import { Icon } from './Icon';
@@ -55,15 +56,15 @@ export function useRecorder(onAudio: (audio: { data: string; mime: string }) => 
 
 /**
  * Кнопка микрофона у поля: нажал — запись с таймером, ещё раз — стоп; текст уходит в onText (поле решает: заменить или дописать).
- * Без MediaRecorder (старые браузеры) кнопки нет.
+ * Без MediaRecorder (старые браузеры) и без ключа ИИ на сервере (речь распознаёт ИИ) кнопки нет.
  */
 export function MicButton({ onText, context, label = 'Надиктовать', className = '' }: { onText: (text: string) => void; context: AssistContext; label?: string; className?: string }) {
-  const toast = useToast();
+  const toast = useToast(), ai = useAiOn();
   const { state, sec, start, stop, cancel } = useRecorder(async audio => {
     try { const t = await dictate(audio, context); if (t) { onText(t); buzz([8, 30, 8]); } }
     catch (e) { if (!(e instanceof ApiError && e.status === 428)) toast(e instanceof ApiError ? e.message : 'Не получилось распознать', { err: true }); }
   });
-  if (!canRecord()) return null;
+  if (!canRecord() || !ai) return null;
   if (state === 'rec') return <span className={`mic-rec ${className}`} role="group" aria-label="Идёт запись">
     <span className="mic-dot" aria-hidden="true" /><span className="mic-t" role="timer" aria-live="off">{clock(sec)}</span>
     <button type="button" className="mic-stop" onClick={stop} aria-label="Остановить запись и распознать"><span aria-hidden="true" />Стоп</button>

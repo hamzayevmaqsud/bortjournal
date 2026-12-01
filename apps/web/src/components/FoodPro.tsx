@@ -3,6 +3,7 @@
  * Результат ИИ — черновик: веса правятся, калории и БЖУ пересчитываются пропорционально, на уточнения можно ответить.
  */
 import { useEffect, useRef, useState } from 'react';
+import { useAiOn } from '../lib/ai';
 import { api, ApiError, draftPending, type FoodDraft } from '../lib/api';
 import { fmt, fmt1 } from '../lib/format';
 import { buzz } from '../lib/motion';
@@ -80,10 +81,14 @@ async function shrink(file: File): Promise<{ b64: string; mime: string; url: str
   return { b64: data.slice(data.indexOf(',') + 1), mime: 'image/jpeg', url };
 }
 
-/** фото уходит в фон: черновик приёма разбирает сервер, а мы сообщим, когда готово. draftId — открыть черновик на проверку */
+/**
+ * фото уходит в фон: черновик приёма разбирает сервер, а мы сообщим, когда готово. draftId — открыть черновик на проверку.
+ * Без ключа ИИ на сервере фото недоступно (вкладка выключена), а описание сервер считает по справочнику продуктов.
+ */
 export function FoodAi({ day, time, mode: start, draftId, onDone }: { day: string; time?: string; mode: 'photo' | 'text'; draftId?: string; onDone: () => void }) {
   const toast = useToast(), file = useRef<HTMLInputElement>(null), cam = useRef<HTMLInputElement>(null);
-  const [mode, setMode] = useState(start), [photo, setPhoto] = useState<{ b64: string; mime: string; url: string } | null>(null);
+  const ai = useAiOn();
+  const [mode, setMode] = useState(ai || draftId ? start : 'text'), [photo, setPhoto] = useState<{ b64: string; mime: string; url: string } | null>(null);
   const [note, setNote] = useState(''), [scale, setScale] = useState(''), [t, setT] = useState(time ?? nowHm());
   const [stage, setStage] = useState<'setup' | 'loading' | 'review'>('setup'), [err, setErr] = useState('');
   const [rows, setRows] = useState<Row[]>([]), [qs, setQs] = useState<Array<{ text: string; options: string[] }>>([]), [ans, setAns] = useState<Record<number, string>>({});
@@ -175,7 +180,7 @@ export function FoodAi({ day, time, mode: start, draftId, onDone }: { day: strin
   </div>;
 
   return <div className="form">
-    <div className="seg2 ai-mode" role="tablist"><button role="tab" aria-selected={mode === 'photo'} className={mode === 'photo' ? 'on' : ''} onClick={() => { setMode('photo'); setErr(''); }}>По фото</button><button role="tab" aria-selected={mode === 'text'} className={mode === 'text' ? 'on' : ''} onClick={() => { setMode('text'); setErr(''); }}>По описанию</button></div>
+    <div className="seg2 ai-mode" role="tablist"><button role="tab" aria-selected={mode === 'photo'} className={mode === 'photo' ? 'on' : ''} disabled={!ai} title={ai ? undefined : 'Нужен ИИ на сервере'} onClick={() => { setMode('photo'); setErr(''); }}>{ai ? 'По фото' : 'Фото — нужен ИИ'}</button><button role="tab" aria-selected={mode === 'text'} className={mode === 'text' ? 'on' : ''} onClick={() => { setMode('text'); setErr(''); }}>По описанию</button></div>
     {mode === 'photo' ? <>
       {/* capture открывает сразу камеру и прячет галерею, поэтому два поля: камера и галерея */}
       <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={e => { pickFile(e.target.files?.[0]); e.target.value = ''; }} />
@@ -190,7 +195,8 @@ export function FoodAi({ day, time, mode: start, draftId, onDone }: { day: strin
     </> : <>
       <label className="fld"><span>Что съел</span><span className="with-mic"><textarea className="in" rows={4} value={note} onChange={e => setNote(e.target.value)} placeholder="Например: гречка 200 г, куриная грудка 150 г, огурец, чай с сахаром" autoFocus disabled={loading} />
         <MicButton context="food" label="Надиктовать, что съел" onText={t => setNote(x => appendText(x, t))} /></span></label>
-      <p className="hint" style={{ textAlign: 'left', margin: 0 }}>Пиши как удобно, через запятую. Укажешь граммы — посчитает точнее, не укажешь — возьмёт обычную порцию.</p>
+      <p className="hint" style={{ textAlign: 'left', margin: 0 }}>{ai ? 'Пиши как удобно, через запятую. Укажешь граммы — посчитает точнее, не укажешь — возьмёт обычную порцию.'
+        : 'Фото недоступно: на сервере не подключён ИИ. Описание посчитаю по справочнику продуктов — пиши через запятую, с граммами или штуками: «гречка 200 г, грудка 150 г, 2 яйца». Чего нет в справочнике — добавь «Вручную».'}</p>
     </>}
     {err && <p className="form-err">{err}</p>}
     <button className="primary" disabled={loading} onClick={go}>{loading ? <span className="spin" aria-label="Считаю" /> : mode === 'photo' ? 'Отправить на разбор' : 'Посчитать'}</button>
