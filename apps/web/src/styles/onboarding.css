@@ -157,7 +157,7 @@
 .ofs-t{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
 .ofs-t b{font:600 15.5px var(--sans)}
 .ofs-t small{font-size:13px;color:var(--text-3)}
-.ofs-go{flex:none;min-height:44px;min-width:96px;padding:0 16px;border-radius:999px;font:700 15px var(--display)}
+.ofs-card > .ofs-go{flex:none;width:auto;min-height:44px;min-width:96px;margin:0;padding:0 16px;border-radius:999px;font:700 15px var(--display)}
 .ofs-block{display:flex;flex-direction:column;gap:8px}
 .ofs-block .onb-chip:disabled{opacity:.55}
 .ofs-block .onb-chip .spin{width:14px;height:14px}

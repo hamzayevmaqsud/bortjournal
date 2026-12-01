@@ -54,7 +54,7 @@ export function Admin({ wide, onBack }: { wide: boolean; onBack: () => void }) {
         <b>{fmt(f.n)}</b><small>{f.of ? `${p}% из ${fmt(f.of)}` : 'пока некого считать'}</small>
       </div>; })}</div>
     </section>
-    {(d.cohorts ?? []).length > 0 && <section className="panel"><div className="panel-h"><h2>Когорты по неделям</h2><small>активация — записи в 3 из первых 7 дней · D7/D30 — заходил на 7-й/30-й день или позже · % — от тех, для кого срок уже прошёл</small></div>
+    {(d.cohorts ?? []).length > 0 && <section className="panel"><div className="panel-h"><h2>Когорты</h2><small>по неделе регистрации · активация — записи в 3 из первых 7 дней · % — от тех, у кого срок прошёл</small></div>
       <div className="ad-co-wrap"><table className="ad-co">
         <thead><tr><th>Неделя регистрации</th><th>Регистрации</th><th>Активировались</th><th>Вернулись D7</th><th>Вернулись D30</th><th>Pro</th></tr></thead>
         <tbody>{(d.cohorts as Cohort[]).map(c => <tr key={c.week}>
