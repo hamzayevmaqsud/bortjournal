@@ -363,7 +363,7 @@
 .wcal-chip.wc-done{color:var(--text-3);text-decoration:line-through}
 .wcal-chip:hover{filter:brightness(.97)}
 .wcal-chip:focus-visible,.wcal-ev:focus-visible{outline:2px solid var(--orange);outline-offset:1px}
-.wcal-body{height:min(70vh,800px);overflow-y:auto;overscroll-behavior:contain}
+.wcal-body{height:min(70vh,800px);overflow-y:auto;overscroll-behavior:auto}
 .wcal-grid{position:relative;display:grid;grid-template-columns:var(--gut) repeat(var(--n),minmax(0,1fr));height:calc(var(--hour) * 24);
   /* линия часа, тонкая линия получаса */
   background-image:repeating-linear-gradient(to bottom,var(--line-2) 0 1px,transparent 1px calc(var(--hour) / 2),color-mix(in srgb,var(--line) 70%,transparent) calc(var(--hour) / 2) calc(var(--hour) / 2 + 1px),transparent calc(var(--hour) / 2 + 1px) var(--hour))}
