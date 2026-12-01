@@ -364,3 +364,9 @@
 /* время привычки в форме: поле и «Убрать» в одну строку */
 .hf-time{display:flex;align-items:center;gap:10px}
 .hf-time .in{flex:1;min-width:0}
+/* привычка со временем в календаре: блок цвета привычки, значок перед названием */
+.wcal-ev.wcal-hev{background:color-mix(in srgb,var(--c) 15%,var(--card));box-shadow:inset 3px 0 0 var(--c)}
+.wcal-ev.wcal-hev:hover{box-shadow:inset 3px 0 0 var(--c),var(--sh2)}
+.wcal-hev b{display:flex;align-items:center;gap:5px;min-width:0;white-space:nowrap;text-overflow:ellipsis}
+.wcal-hev b .hb-mark{border-radius:5px;box-shadow:none;background:none}
+.wcal-hev b .hb-mark .gl{width:100%;height:100%}
