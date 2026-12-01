@@ -565,7 +565,7 @@ export function App() {
         <button className="voice-row" onClick={() => open({ kind: 'voice' })}><span className="chip-ic" style={{ ['--c' as string]: 'var(--orange)' }}><Icon name="mic" /></span><span className="mid"><b>Скажи — Lumi запишет</b><small>еда, вода, шаги, задачи, траты — голосом или фразой, сначала покажу</small></span><Icon name="chev" className="ic chev" /></button>
         <div className="water">
           <span className="chip-ic" style={{ ['--c' as string]: 'var(--water)' }}><Icon name="drop" /></span>
-          <span className="mid"><b>Вода</b><small>{fmt1((foodPart?.waterMl ?? 0) / 1000)} из {fmt1((foodPart?.norm.water ?? 2000) / 1000)} л</small></span>
+          <span className="mid"><b>Вода</b><small>{fmt1((foodPart?.waterMl ?? 0) / 1000)} из {fmt1((foodPart?.norm.water ?? 2000) / 1000)} л{(foodPart?.waterMl ?? 0) >= (foodPart?.norm.water ?? 2000) ? ' · норма ✓' : ''}</small></span>
           <button className="ml" onClick={() => addWater(250, sheet.at)}>+250</button><button className="ml" onClick={() => addWater(500, sheet.at)}>+500</button>
           <button className="ml" onClick={() => open({ kind: 'drink', at: sheet.at })} aria-label="Другой напиток">…</button>
         </div>

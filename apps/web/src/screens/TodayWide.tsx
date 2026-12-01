@@ -154,7 +154,7 @@ export function TodayWide({ wide = true, data, day, today, sub, still, settings 
 
   const sums: Record<string, string> = {
     food: food?.kcal ? `${fmt(food.kcal)} ккал` : 'нет записей',
-    water: food ? `${fmt1(food.waterMl / 1000)} из ${fmt1(food.norm.water / 1000)} л` : '—',
+    water: food ? `${fmt1(food.waterMl / 1000)} из ${fmt1(food.norm.water / 1000)} л${food.norm.water > 0 && food.waterMl >= food.norm.water ? ' · норма ✓' : ''}` : '—',
     study: study?.minutes ? `${study.minutes} мин` : '—',
     gym: gym?.workouts.length ? `${gym.workouts.length} ${plural(gym.workouts.length, 'тренировка', 'тренировки', 'тренировок')}` : '—',
     task: tasks.length ? `${done} из ${tasks.length}` : '—',
@@ -244,7 +244,7 @@ export function TodayWide({ wide = true, data, day, today, sub, still, settings 
             <span className="wtr-drop"><Icon name="drop" /></span>
             <div className="wtr-main"><Big v={ml / 1000} dec unit="л воды" />
               <span className="wbar"><i style={{ width: `${Math.min(100, all / (food.norm.water || 1) * 100)}%` }} /></span>
-              <small className="wtr-sub">{all > ml ? `всего жидкости ${fmt1(all / 1000)} из ${fmt1(food.norm.water / 1000)} л` : `из ${fmt1(food.norm.water / 1000)} л`}</small></div>
+              <small className="wtr-sub">{all > ml ? `всего жидкости ${fmt1(all / 1000)} из ${fmt1(food.norm.water / 1000)} л` : `из ${fmt1(food.norm.water / 1000)} л`}{!e && food.norm.water > 0 && all >= food.norm.water && <b className="wtr-ok"> · норма ✓</b>}</small></div>
           </div>
           <div className="chips-row" data-tour="water"><button className="chip" onClick={() => onAddWater(250)}>+250 мл</button><button className="chip" onClick={() => onAddWater(500)}>+500 мл</button></div>
           {other.length > 0 && <ul className="drinks">{other.map(d => <li key={d.type + d.name} style={{ ['--c' as string]: DRINKS[d.type]?.color ?? '#A19682' }}>
