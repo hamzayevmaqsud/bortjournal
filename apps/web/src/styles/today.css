@@ -226,3 +226,41 @@
   :root:not([data-theme="light"]) .today2 .statgroup .hot{background:linear-gradient(135deg,#F0843F 0%,#D9541C 100%);color:#FFF8F0}
   :root:not([data-theme="light"]) .today2 .statgroup .hot :is(i,span,b small){color:#FFF8F0}
 }
+
+/* ---------- шаги компактнее, под ними траты; учёба и чтение — плитками ---------- */
+.wide-page.today2 .wgrid>.t-stack{grid-column:span 4;display:flex;flex-direction:column;gap:14px;min-width:0}
+.t-stack>.wc{flex:1 1 0}
+.t-steps.compact{gap:8px;padding:14px 18px}
+.t-steps.compact .ring-row{gap:14px}
+.t-steps.compact .ringbox,.t-steps.compact .ringbox svg{width:64px;height:64px}
+.t-steps.compact .ringbox em{font-size:12px}
+.t-steps.compact .wbig b{font-size:30px}
+.t-steps.compact .card-note{margin:2px 0 0;font-size:12.5px}
+.t-steps.compact .card-actions .btn-accent{width:34px;height:34px;padding:0;justify-content:center}
+.wide-page.today2 .wgrid>.t-minis{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.wc.mini{flex-direction:row;align-items:center;gap:14px;padding:14px 16px;background:linear-gradient(135deg,color-mix(in srgb,var(--c) 9%,var(--card)) 0,var(--card) 70%)}
+.mini-ic{flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--c)}
+.mini-ic .ic{width:22px;height:22px}
+.mini-body{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:0;border:0;background:none;color:var(--text);text-align:left;cursor:pointer}
+.mini-body small{font:700 var(--fs-xs)/1.2 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--text-2)}
+.mini-body b{font:800 24px/1.1 var(--display);font-variant-numeric:tabular-nums}
+.mini-body span{max-width:100%;font-size:12.5px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini-body:focus-visible{outline:2px solid var(--orange);outline-offset:4px;border-radius:8px}
+.wc.mini .eye-btn{flex:none;align-self:flex-start}
+@media (max-width:899px){
+  .wide-page.today2 .wgrid>.t-stack,.wide-page.today2 .wgrid>.t-minis{grid-column:1/-1}
+}
+.today2.narrow .t-stack{flex-direction:row;gap:12px}
+.today2.narrow .t-stack>.wc{min-width:0}
+.today2.narrow .t-steps.compact .ring-row{flex-direction:column;align-items:flex-start;gap:8px}
+.today2.narrow .t-steps.compact .wbig b{font-size:24px}
+.today2.narrow .wc.mini{flex-direction:column;align-items:flex-start;gap:8px;position:relative}
+.today2.narrow .wc.mini .eye-btn{position:absolute;top:8px;right:8px}
+.today2.narrow .mini-body b{font-size:22px}
+.today2.narrow .t-minis{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+/* порядок внутри стопки — как в разметке (шаги сверху); плитки — по своей сетке, без старых span; телефон — шаги и траты рядом */
+.wide-page.today2 .wgrid>.t-stack>.wc{order:0;grid-column:auto}
+.wide-page.today2 .wgrid>.t-minis>.wc{grid-column:auto}
+.wide-page.today2.narrow .wgrid>.t-stack{flex-direction:row;gap:12px}
+.wide-page.today2.narrow .wgrid>.t-stack>.wc{flex:1 1 0;min-width:0}
+.wide-page.today2.narrow .wgrid>.t-minis{display:grid;grid-template-columns:1fr 1fr;gap:12px}

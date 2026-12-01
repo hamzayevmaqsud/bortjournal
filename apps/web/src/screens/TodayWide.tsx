@@ -72,6 +72,15 @@ function MacroRing({ v, n, size, sw, kcalPct }: { v: Record<string, number>; n: 
   </span>;
 }
 
+/** маленькая плитка «Сегодня»: значок, подпись, крупное значение и строка под ним; extra — кнопка справа (глаз) */
+function Mini({ id, icon, c, label, value, sub, onOpen, blur, extra }: { id?: string; icon: string; c: string; label: string; value: string; sub?: string; onOpen: () => void; blur?: boolean; extra?: React.ReactNode }) {
+  return <section id={id} className="wc mini" style={{ ['--c' as string]: c }}>
+    <span className="mini-ic"><Icon name={icon} /></span>
+    <button type="button" className="mini-body" onClick={onOpen}><small>{label}</small><b className={blur ? 'money-blur' : undefined}>{value}</b>{sub && <span className={blur ? 'money-blur' : undefined}>{sub}</span>}</button>
+    {extra}
+  </section>;
+}
+
 function RingBox({ v, max, color, size = 132, sw = 12 }: { v: number; max: number; color: string; size?: number; sw?: number }) {
   return <span className="ringbox"><Arc size={size} sw={sw} color={color} p={max ? v / max : 0} /><em>{max ? Math.round(v / max * 100) : 0}%</em></span>;
 }
@@ -243,17 +252,33 @@ export function TodayWide({ wide = true, data, day, today, sub, still, settings 
           </Mock>
         </section>; })()}
 
+        {(body && has('steps')) || (P.budget && has('budget')) ? <div className="t-stack">
         {body && has('steps') && (() => { const e = !body.steps, st = e ? Math.round(body.stepsGoal * 0.6) : body.steps;
-          return <section id="today-steps" className={`wc solid s-mustard c-steps t-steps ${e ? 'is-mock' : ''}`} style={{ ['--i' as string]: 4 }}>
-          <div className="card-head"><h2>Шаги</h2>{!e && <div className="card-actions"><button className="btn-accent" onClick={onSteps}><Icon name="plus" />Записать</button></div>}</div>
+          return <section id="today-steps" className={`wc solid s-mustard c-steps t-steps compact ${e ? 'is-mock' : ''}`} style={{ ['--i' as string]: 4 }}>
+          <div className="card-head"><h2>Шаги</h2>{!e && <div className="card-actions"><button className="btn-accent" onClick={onSteps} aria-label="Записать шаги"><Icon name="plus" /></button></div>}</div>
           <Mock on={e} label="Записать шаги" onAdd={onSteps}>
-          <div className="ring-row"><RingBox v={st} max={body.stepsGoal} color="var(--navy)" size={wide ? 132 : 72} sw={wide ? 12 : 8} />
-            <div className="ring-meta"><Big v={st} of={`${fmt(body.stepsGoal)} шагов`} />
-              {!wide && <p className="card-note">{st >= body.stepsGoal ? 'Цель выполнена' : `Осталось ${fmt(body.stepsGoal - st)}`}</p>}</div>
+          <div className="ring-row"><RingBox v={st} max={body.stepsGoal} color="var(--navy)" size={64} sw={7} />
+            <div className="ring-meta"><Big v={st} of={`${fmt(body.stepsGoal)}`} />
+              <p className="card-note">{st >= body.stepsGoal ? 'Цель выполнена' : `осталось ${fmt(body.stepsGoal - st)}`}</p></div>
           </div>
           </Mock>
-          {wide && !e && <p className="card-note">{!body.steps ? 'Шаги за день ещё не записаны' : body.steps >= body.stepsGoal ? 'Цель по шагам выполнена' : `Осталось ${fmt(body.stepsGoal - body.steps)} шагов`}</p>}
         </section>; })()}
+        {P.budget && has('budget') && (() => {
+          // траты за день; лимит дня — строкой ниже, если бюджет настроен. Глаз прячет суммы и здесь, и в «Бюджете»
+          const bd = P.budget, cur = bd.currency ?? '', spent = bd.spentToday ?? 0, left = bd.configured && bd.leftToday !== undefined ? bd.leftToday : null;
+          return <Mini id="today-money" icon="money" c="var(--money)" label="Траты сегодня" value={`${fmt2(spent)} ${cur}`} blur={moneyHidden}
+            sub={left === null ? (spent ? undefined : 'трат сегодня нет') : left >= 0 ? `можно ещё ${fmt2(left)} ${cur}` : `перерасход ${fmt2(-left)} ${cur}`} onOpen={() => onPro('Бюджет')}
+            extra={<button type="button" className="link-btn eye-btn" onClick={() => setMoneyHidden(!moneyHidden)} aria-pressed={moneyHidden} aria-label={moneyHidden ? 'Показать суммы' : 'Скрыть суммы'} title={moneyHidden ? 'Показать суммы' : 'Скрыть суммы'}><Icon name={moneyHidden ? 'eyeOff' : 'eye'} /></button>} />;
+        })()}
+        </div> : null}
+
+        {/* учёба и чтение — отдельными плитками */}
+        {((study && has('study')) || (P.books?.reading && has('books'))) && <div className="t-minis">
+          {study && has('study') && <Mini id="today-study" icon="study" c="var(--study)" label="Время в учёбе" value={`${study.minutes} мин`}
+            sub={study.minutes ? `цель ${study.goal} мин` : g('сегодня ещё не занимался', 'сегодня ещё не занималась')} onOpen={() => onPro('Учёба')} />}
+          {P.books?.reading && has('books') && <Mini id="today-books" icon="books" c="var(--books)" label="Прочитано сегодня" value={`${P.books.reading.todayPages} ${plural(P.books.reading.todayPages, 'страница', 'страницы', 'страниц')}`}
+            sub={`${P.books.reading.title} · ${P.books.reading.pct}%`} onOpen={() => onPro('Книги')} />}
+        </div>}
 
         {has('tasks') && <section id="today-tasks" className={`wc c-tasks t-tasks ${tasks.length ? '' : 'is-mock'}`} data-tour="tasks" style={{ ['--i' as string]: 0 }}>
           <div className="card-head"><h2>Задачи</h2><div className="card-actions">{tasks.length > 0 && <span className="count">{done} из {tasks.length}</span>}<button className="btn-accent" onClick={() => onGo('plans')}>Планы</button></div></div>
@@ -275,15 +300,7 @@ export function TodayWide({ wide = true, data, day, today, sub, still, settings 
           const quizRow = !!study?.quiz?.left && has('study') && !wide, quiz = !!study?.quiz?.left && has('study') && wide;
           const rows: Array<[string, string, string, string, () => void, boolean?]> = [];
           if (quizRow) rows.push(['quiz', 'var(--quiz)', 'Вопросы дня', `${study!.quiz!.left} ${plural(study!.quiz!.left, 'вопрос', 'вопроса', 'вопросов')} на сегодня · по конспектам`, () => onPro('Вопросы дня')]);
-          if (study && !quiz && !quizRow && has('study')) rows.push(['study', 'var(--study)', 'Учёба', study.minutes ? `${study.minutes} мин сегодня · цель ${study.goal}` : g('сегодня ещё не занимался', 'сегодня ещё не занималась'), () => onPro('Учёба')]);
           if (gym && has('gym')) rows.push(['gym', 'var(--gym)', 'Зал', gym.workouts.length ? gym.workouts.map(w => w.title).join(', ') : gym.plan ? `по плану: ${gym.plan.name}${gym.plan.time ? ` в ${gym.plan.time}` : ''}` : 'сегодня без тренировки', () => onPro('Зал')]);
-          if (P.budget && has('budget') && (P.budget.configured || P.budget.spentToday !== undefined)) {
-            // траты за день — первыми; лимит дня — следом, если бюджет настроен
-            const b = P.budget, cur = b.currency ?? '', spent = b.spentToday ?? 0, left = b.configured && b.leftToday !== undefined ? b.leftToday : null;
-            const parts = [spent ? `потрачено ${fmt2(spent)} ${cur}` : 'трат сегодня нет', left === null ? '' : left >= 0 ? `можно ещё ${fmt2(left)} ${cur}` : `перерасход ${fmt2(-left)} ${cur}`].filter(Boolean);
-            rows.push(['money', 'var(--money)', 'Траты', parts.join(' · '), () => onPro('Бюджет'), true]);
-          }
-          if (P.books?.reading && has('books')) rows.push(['books', 'var(--books)', 'Чтение', `${P.books.reading.todayPages ? `+${P.books.reading.todayPages} стр. сегодня · ` : ''}${P.books.reading.title} · ${P.books.reading.pct}%`, () => onPro('Книги')]);
           return <>
             {quiz && <section id="today-quiz" className={`wc solid s-orange c-study t-quiz ${rows.length ? '' : 'solo'}`} style={{ ['--i' as string]: 5 }}>
               <div className="card-head"><h2>Вопросы дня</h2><div className="card-actions"><button className="btn-accent" onClick={() => onPro('Вопросы дня')}>Ответить</button></div></div>
