@@ -3,14 +3,15 @@
  * под полем чип «↻ каждый пн · первая 30 ноя» или «→ завтра · 19:00» — видно, что поймётся, ещё до Enter.
  * Повтор (Pro) — тост «Повтор: каждый понедельник, первая — 30 ноября» с «Показать»;
  * такой повтор уже есть — не плодим дубль молча, а спрашиваем «Объединить?».
- * Помощник: вставленный или набранный список — «Похоже на список покупок — создать?» (локально, сразу); после добавления ИИ
- * проверяет текст и предлагает одну поправку строкой «Да / Оставить как есть» (опечатка, длительность, «это скорее заметка»).
+ * Помощник: вставленный или набранный список — «Похоже на список покупок — создать?» (локально, сразу); после добавления
+ * локальная проверка (без ИИ и без сети — фоновые проверки ИИ не стоят обращений) предлагает одну поправку строкой
+ * «Да / Оставить как есть» (длительность, повтор, «когда»).
  * Микрофон в поле — надиктовать задачу.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { addDays, detectList, normText, parseDay, parseWhen, repeatHits, type RepeatRule, type Suggestion } from '@bortjournal/core';
+import { addDays, detectList, normText, parseDay, parseWhen, repeatHits, suggestLocal, type RepeatRule, type Suggestion } from '@bortjournal/core';
 import { api, ApiError, type TaskFull } from '../lib/api';
-import { items, review, runAction, worthReview } from '../lib/assist';
+import { items, runAction, worthReview } from '../lib/assist';
 import { MONG } from '../lib/format';
 import { buzz } from '../lib/motion';
 import { SuggestLine } from './Assist';
@@ -63,16 +64,14 @@ export function TaskInput({ day, today, pro, onPro, onAdded, onMore, onShow, wid
   const t = title.trim(), w = t ? parseWhen(t, today) : null;
   // список (вставили столбик или «купить молоко, яйца, лаваш») — предложить задачу с подзадачами; «Оставить как есть» — до новой правки
   const [noList, setNoList] = useState(''), list = useMemo(() => t && t !== noList ? detectList(t) : null, [t, noList]);
-  // проверка ИИ после добавления: одна поправка к только что созданной задаче
+  // проверка после добавления (локальная): одна поправка к только что созданной задаче
   const [after, setAfter] = useState<{ task: TaskFull; s: Suggestion } | null>(null), [applying, setApplying] = useState(false);
   const changed = (task: { title: string; day: string | null }) => onAdded({ title: task.title, day: task.day, series: true }); // series — просто «обнови список»
   const check = (text: string, task: TaskFull) => {
     if (!worthReview(text) || !task?.id) return;
-    void review(text, 'task').then(r => {
-      const s = (r.suggestions ?? []).find(x => !(x.kind === 'when' && x.day === task.day && (x.time ?? null) === (task.time?.slice(0, 5) ?? null))
-        && !(x.kind === 'title' && normText(x.title) === normText(task.title)) && !(x.kind === 'minutes' && x.minutes === task.minutes));
-      if (s) setAfter({ task, s });
-    });
+    const s = suggestLocal(text, today, 'task').find(x => !(x.kind === 'when' && x.day === task.day && (x.time ?? null) === (task.time?.slice(0, 5) ?? null))
+      && !(x.kind === 'title' && normText(x.title) === normText(task.title)) && !(x.kind === 'minutes' && x.minutes === task.minutes));
+    if (s) setAfter({ task, s });
   };
   const applyAfter = async () => {
     if (!after) return;

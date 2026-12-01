@@ -74,4 +74,25 @@
 .ac-x:hover{background:var(--track);color:var(--bad)}
 .ac-card .row-btns .primary .spin{margin:0 auto}
 
+/* позиция еды не из справочника: калории вручную */
+.ac-items li .ac-est{display:flex;align-items:center;gap:6px;color:var(--orange-ink);font-size:12px;flex-wrap:wrap}
+.ac-items li .ac-est .in{width:76px}
+/* запись платного раздела у бесплатного: видна, но не уходит */
+.ac-row.ac-locked{background:transparent;border-style:dashed}
+.ac-h .lock{margin-left:6px;vertical-align:1px}
+.ac-pro{display:flex;flex-direction:column;gap:6px}
+.ac-pro small{color:var(--text-2);font-size:12.5px;line-height:1.4}
+.ac-pro .btn-accent{--btn:var(--fill-orange);--btn-fg:#fff}
+/* фраза не узналась: записать как… */
+.ac-as{display:flex;flex-direction:column;gap:10px}
+.ac-as .card-note{margin:0}
+.ac-as-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.ac-as-tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border-radius:var(--r2);background:var(--field);border:1.5px solid var(--line-2);font:700 13px var(--sans);color:var(--text)}
+.ac-as-tile:hover{border-color:var(--c)}
+.ac-as-tile .lock{position:absolute;top:6px;right:6px}
+.ac-as>.link-btn{align-self:flex-start}
+.ac-noai{color:var(--text-2)}
+/* «Еда по фото или описанию» без ключа ИИ: вкладка фото выключена */
+.seg2.ai-mode button:disabled{opacity:.5;cursor:not-allowed}
+
 @media (prefers-reduced-motion:reduce){.mic-dot,.as-line,.ac-row{animation:none}.mic-btn,.as-line{transition:none}}

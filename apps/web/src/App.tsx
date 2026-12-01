@@ -5,6 +5,7 @@
  * удаление отправляется через 5 секунд, если не нажали «Вернуть».
  */
 import { can } from './lib/features';
+import { aiOn, setAiOn, useAiOn } from './lib/ai';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { addDays } from '@bortjournal/core';
 import { api, ApiError, flushOutbox, forgetLocal, fromCache, pendingCount, setOwner, type Drink, type FoodDay, type FoodDraft, draftPending, type Meal, type Me, type Subscription, type TaskFull, type Today as TodayData } from './lib/api';
@@ -144,6 +145,7 @@ export function App() {
   const [version, setVersion] = useState(0);
   const [sheet, setSheet] = useState<SheetState>({ kind: 'none' }), [sheetOpen, setSheetOpen] = useState(false);
   const [still, setStill] = useState(false);
+  const ai = useAiOn();
   const sub: Subscription = me?.subscription ?? { pro: false, source: null, expiresAt: null, daysLeft: null, plan: null, autoRenew: false };
 
   // «Назад» в браузере и жест на телефоне: сначала закрывает лист, потом возвращает на прошлый экран.
@@ -170,7 +172,7 @@ export function App() {
   const loadMe = useCallback(async () => {
     meAt.current = Date.now();
     try {
-      const m = await api<Me>(ME); setOwner(m.username); setSex(m.profile?.sex); setMe(m);
+      const m = await api<Me>(ME); setOwner(m.username); setSex(m.profile?.sex); setMe(m); setAiOn(m.ai !== false);
       if (!fromCache(m)) applyLook(m.profile?.settings?.look as Record<string, string> | undefined); // тема за уровень — общая для устройств
       // часовой пояс устройства сменился (перелёт) — отдельной записью, GET ничего не меняет.
       // Шлём, только когда пояс сменился у ЭТОГО устройства: два устройства в разных поясах не перетягивают «сегодня» по очереди
@@ -340,7 +342,7 @@ export function App() {
     'Напоминания': () => ({ kind: 'reminders' }),
     'Поиск еды': (at, d) => ({ kind: 'search', at, day: d }), 'Поиск по базе продуктов': (at, d) => ({ kind: 'search', at, day: d }),
   };
-  const pro = (what: string, at?: string, inDay?: string) => { if (!can(sub, what)) { open({ kind: 'paywall', focus: what }); return; } if (PRO_OPEN[what]) { const next = PRO_OPEN[what]!(at, inDay); if ((next.kind === 'ai') && !me?.profile?.settings?.aiConsent) { open({ kind: 'aiConsent', then: next }); return; } open(next); return; } if (PRO_TABS[what]) { close(); const [t, st] = PRO_TABS[what]!.split(':'); if (t === 'study') setStudyTab(st as 'study' | 'quiz'); else setStatsTab(st as StatsTab | undefined); go(t!); return; } close(); toast(`«${what}» скоро появится`); };
+  const pro = (what: string, at?: string, inDay?: string) => { if (!can(sub, what)) { open({ kind: 'paywall', focus: what }); return; } if (PRO_OPEN[what]) { const next = PRO_OPEN[what]!(at, inDay); if ((next.kind === 'ai') && aiOn() && !me?.profile?.settings?.aiConsent) { open({ kind: 'aiConsent', then: next }); return; } open(next); return; } if (PRO_TABS[what]) { close(); const [t, st] = PRO_TABS[what]!.split(':'); if (t === 'study') setStudyTab(st as 'study' | 'quiz'); else setStatsTab(st as StatsTab | undefined); go(t!); return; } close(); toast(`«${what}» скоро появится`); };
   const setSub = (s: Subscription) => { setMe(m => m ? { ...m, subscription: s } : m); setDays({}); if (day) loadDay(day); };
   // цели живут в «Планах»: go('goals') и старые ссылки #goals открывают их там
   const [plansGoals, setPlansGoals] = useState<{ t: number } | null>(null);
@@ -560,7 +562,9 @@ export function App() {
       {sheet.kind === 'add' && <>
         <div className="big2">
           <button className="bigt" style={{ background: 'var(--fill-orange)' }} onClick={() => open({ kind: 'meal', at: sheet.at })}><span className="chip-ic"><Icon name="food" /></span><b>Приём пищи</b><small>калории и БЖУ вручную</small></button>
-          <button className="bigt" style={{ background: 'var(--navy)' }} onClick={() => pro('Фото и описание еды', sheet.at)}><span className="chip-ic"><Icon name="camera" /></span><b>Фото еды</b><small>калории посчитает ИИ</small>{!can(sub, 'food') && <span className="lock">PRO</span>}</button>
+          {ai ? <button className="bigt" style={{ background: 'var(--navy)' }} onClick={() => pro('Фото и описание еды', sheet.at)}><span className="chip-ic"><Icon name="camera" /></span><b>Фото еды</b><small>калории посчитает ИИ</small>{!can(sub, 'food') && <span className="lock">PRO</span>}</button>
+            // без ключа ИИ фото не разобрать — вместо тупика описание словами по справочнику
+            : <button className="bigt" style={{ background: 'var(--navy)' }} onClick={() => pro('Описание еды', sheet.at)}><span className="chip-ic"><Icon name="edit" /></span><b>Описать еду</b><small>фото недоступно без ИИ — посчитаю по справочнику</small>{!can(sub, 'food') && <span className="lock">PRO</span>}</button>}
         </div>
         <button className="voice-row" onClick={() => open({ kind: 'voice' })}><span className="chip-ic" style={{ ['--c' as string]: 'var(--orange)' }}><Icon name="mic" /></span><span className="mid"><b>Скажи — Lumi запишет</b><small>еда, вода, шаги, задачи, траты — голосом или фразой, сначала покажу</small></span><Icon name="chev" className="ic chev" /></button>
         <div className="water">
@@ -592,7 +596,7 @@ export function App() {
       {sheet.kind === 'looks' && <Looks onSaved={look => setMe(m => m && m.profile ? { ...m, profile: { ...m.profile, settings: { ...m.profile.settings, look } } } : m)} />}
       {sheet.kind === 'levelup' && <LevelUp state={sheet.state} onDone={close} />}
       {sheet.kind === 'week' && <Wait><WeekRecap end={sheet.end} /></Wait>}
-      {sheet.kind === 'voice' && <AssistCapture day={day ?? today ?? ''} today={today ?? day ?? ''} onDone={() => { setVersion(v => v + 1); if (day) loadDay(day); }} />}
+      {sheet.kind === 'voice' && <AssistCapture day={day ?? today ?? ''} today={today ?? day ?? ''} sub={sub} onPro={what => open({ kind: 'paywall', focus: what })} onDone={() => { setVersion(v => v + 1); if (day) loadDay(day); }} />}
       {sheet.kind === 'search' && day && <Wait><FoodSearch day={sheet.day ?? day} time={sheet.at} onDone={done} /></Wait>}
       {sheet.kind === 'ai' && day && <Wait><FoodAi key={sheet.mode} day={sheet.day ?? day} time={sheet.at} mode={sheet.mode} onDone={done} /></Wait>}
       {sheet.kind === 'draft' && day && <Wait><FoodAi key={sheet.id} day={day} mode="photo" draftId={sheet.id} onDone={done} /></Wait>}

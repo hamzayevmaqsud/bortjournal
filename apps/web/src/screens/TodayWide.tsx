@@ -6,6 +6,7 @@
  * Шапку на телефоне можно смахнуть влево-вправо — листает день.
  */
 import { can } from '../lib/features';
+import { useAiOn } from '../lib/ai';
 import { g } from '../lib/gender';
 import { useEffect, useRef, useState } from 'react';
 import { addDays, diffDays, DRINKS, parseDay } from '@bortjournal/core';
@@ -159,7 +160,7 @@ export function TodayWide({ wide = true, data, day, today, sub, still, settings 
     gym: gym?.workouts.length ? `${gym.workouts.length} ${plural(gym.workouts.length, 'тренировка', 'тренировки', 'тренировок')}` : '—',
     task: tasks.length ? `${done} из ${tasks.length}` : '—',
   };
-  const photoLock = !can(sub, 'Фото и описание еды');
+  const photoLock = !can(sub, 'Фото и описание еды'), ai = useAiOn();
 
   const timeline = data && <section className={`panel tl-panel ${!wide && !tlOpen ? 'tl-shut' : ''}`} data-tour="timeline">
     {wide || tlOpen ? <>
@@ -229,7 +230,9 @@ export function TodayWide({ wide = true, data, day, today, sub, still, settings 
           </Mock>
           {/* главное действие — фото тарелки — прямо в карточке еды */}
           <div className="food-acts">
-            <button type="button" className="food-snap" data-tour="photo" onClick={() => onPro('Фото и описание еды')}><Icon name="camera" /><span><b>Сфотографировать еду</b><small>ИИ посчитает калории</small></span>{photoLock && <span className="lock">PRO</span>}</button>
+            {ai ? <button type="button" className="food-snap" data-tour="photo" onClick={() => onPro('Фото и описание еды')}><Icon name="camera" /><span><b>Сфотографировать еду</b><small>ИИ посчитает калории</small></span>{photoLock && <span className="lock">PRO</span>}</button>
+              // без ключа ИИ фото не разобрать: не тупик, а описание словами по справочнику
+              : <button type="button" className="food-snap" data-tour="photo" onClick={() => onPro('Описание еды')}><Icon name="edit" /><span><b>Описать еду словами</b><small>фото недоступно без ИИ — посчитаю по справочнику</small></span>{photoLock && <span className="lock">PRO</span>}</button>}
           </div>
         </section>; })()}
 
