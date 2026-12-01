@@ -12,6 +12,7 @@ import { recordEvent, removeEvents } from '../../core/events.js';
 import { aiEnabled, gemini } from '../../core/gemini.js';
 import { bad, dayParam, HttpError, hmParam, idParam, notFound, statDays, uid } from '../../core/http.js';
 import { studyStats } from './stats.js';
+import { dayMinutes, TAB_KEY } from './service.js';
 import { users } from '../../core/schema.js';
 import type { DB, Tx } from '../../db/index.js';
 import { obsFor } from './obsidian.js';
@@ -59,7 +60,9 @@ export async function studyRoutes(app: FastifyInstance, { db }: { db: DB }) {
     const userId = uid(req), { today, norms } = await ctx(userId), w = await world(db, userId);
     const times = await db.select().from(studyTime).where(eq(studyTime.userId, userId));
     const timeBy = new Map(times.map(t => [t.key, t]));
-    const minOn = (d: string) => w.ss.filter(s => s.day === d).reduce((a, s) => a + s.minutes, 0) + times.filter(t => t.day === d).reduce((a, t) => a + t.minutes, 0);
+    // вручную + минуты к конспектам; время во вкладке — нижняя граница дня (см. dayMinutes)
+    const tabOn = (d: string) => timeBy.get(TAB_KEY + d)?.minutes ?? 0;
+    const minOn = (d: string) => dayMinutes(w.ss.filter(s => s.day === d).reduce((a, s) => a + s.minutes, 0) + times.filter(t => t.day === d && !t.key.startsWith(TAB_KEY)).reduce((a, t) => a + t.minutes, 0), tabOn(d));
     const d30 = Array.from({ length: 30 }, (_, k) => addDays(today, k - 29));
     // без чтения с диска заметки и их дневник — из базы (их присылает плагин)
     const plugin = !w.state, pdiary = plugin ? await dbDiary(db, userId) : [];
@@ -79,9 +82,10 @@ export async function studyRoutes(app: FastifyInstance, { db }: { db: DB }) {
       return { id: n.id, rel: n.rel, title: n.title, tags: n.tags, date: n.date, link: n.link, cheat: !!n.cheat, tasks: (n.tasks ?? []).filter((t: any) => !t.done).map((t: any) => t.text),
         sections: n.sections.filter((s: any) => !s.skip).map((s: any) => ({ key: s.key, h: s.h })), material: mm ? pubMaterial(mm, counts) : null };
     });
-    const allMin = w.ss.reduce((a, s) => a + s.minutes, 0) + times.reduce((a, t) => a + t.minutes, 0);
+    const allMin = [...new Set([...w.ss.map(s => s.day), ...times.map(t => t.day).filter((d): d is string => !!d)])].reduce((a, d) => a + minOn(d), 0)
+      + times.filter(t => !t.day).reduce((a, t) => a + t.minutes, 0);
     return {
-      today, goal: norms.study, ai: aiEnabled(), obs: w.state ? { enabled: true, vault: w.state.vaultName, folder: w.state.folder, lastSync: w.state.lastSync, error: w.state.error }
+      today, goal: norms.study, tabToday: tabOn(today), ai: aiEnabled(), obs: w.state ? { enabled: true, vault: w.state.vaultName, folder: w.state.folder, lastSync: w.state.lastSync, error: w.state.error }
         : { enabled: false, plugin: true, notes: notes.length, lastSync: mats.filter(m => m.kind === 'obsidian').reduce<Date | null>((a, m) => !a || m.updatedAt > a ? m.updatedAt : a, null) },
       kpi: { materials: own.length + notes.length, questions: q.qs.length, due: q.queue.length, week: d30.slice(-7).reduce((a, d) => a + minOn(d), 0), all: allMin, sessions: w.ss.length },
       days: d30.map(d => ({ day: d, minutes: minOn(d) })), diary, materials: own.map(m => pubMaterial(m, counts)), notes,
@@ -118,6 +122,20 @@ export async function studyRoutes(app: FastifyInstance, { db }: { db: DB }) {
     if (!minutes) { await db.delete(studyTime).where(and(eq(studyTime.userId, uid(req)), eq(studyTime.key, key))); return { ok: true }; }
     await db.insert(studyTime).values({ userId: uid(req), key, day: dayParam(b.day), minutes }).onConflictDoUpdate({ target: [studyTime.userId, studyTime.key], set: { minutes, day: dayParam(b.day) } });
     return { ok: true };
+  });
+
+  /**
+   * Время во вкладке «Учёба»: приложение присылает накопленные целые минуты (раз в минуту и при уходе).
+   * Каждый запрос со своим Idempotency-Key — повтор из очереди не задвоит. День — местный день телефона (из очереди
+   * может прийти вчерашний), не дальше двух дней назад.
+   */
+  app.post('/time/tick', { preHandler }, async req => {
+    const b = (req.body ?? {}) as Record<string, unknown>, userId = uid(req), { today } = await ctx(userId);
+    const day = b.day ? dayParam(b.day) : today, minutes = Math.round(Number(b.minutes));
+    if (day > addDays(today, 1) || day < addDays(today, -2)) throw bad('Этот день уже не дописать.');
+    if (!(minutes >= 1 && minutes <= 60)) throw bad('Минут — от 1 до 60.');
+    const [r] = await db.insert(studyTime).values({ userId, key: TAB_KEY + day, day, minutes }).onConflictDoUpdate({ target: [studyTime.userId, studyTime.key], set: { minutes: sql`least(1440, ${studyTime.minutes} + ${minutes})` } }).returning({ minutes: studyTime.minutes });
+    return { ok: true, day, tab: r!.minutes };
   });
 
   /* ---------- конспекты ---------- */
