@@ -1,10 +1,11 @@
 /** Еда: сводка дня и записи. Напитки с калориями считаются и в еде, и в воде */
-import { and, asc, desc, eq, gte, ilike, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, lte, sql } from 'drizzle-orm';
 import { drinkName, drinkTotals, waterNorm } from '@bortjournal/core';
 import { recordEvent, removeEvents } from '../../core/events.js';
 import type { DayContext, Nudge } from '../../core/module.js';
 import type { Tx } from '../../db/index.js';
 import { drinks, meals, userFoods } from './schema.js';
+import { baseFoodName, fromCatalog } from './nutrients.js';
 import { addMacros, dayDrafts, draftCounts, draftMacros, draftView, rangeDrafts, ZERO } from './drafts.js';
 
 export async function dayFood(db: Tx, userId: string, day: string) {
@@ -49,18 +50,34 @@ export async function deleteEntry(db: Tx, userId: string, id: string) {
 export interface MealInput { day: string; time: string | null; slot: string | null; name: string; kcal: number; protein: number; fat: number; carbs: number; fiber?: number | null; sugar?: number | null; salt?: number | null; source?: string }
 const mealEvent = (userId: string, m: typeof meals.$inferSelect) => ({ userId, module: 'food' as const, kind: 'meal', refId: m.id, day: m.day, time: m.time, title: m.name, value: m.kcal, unit: 'kcal' });
 
-// запомнить блюдо: в следующий раз оно в подсказках «моё»
+// запомнить блюдо: в следующий раз оно в подсказках «моё» — вместе с клетчаткой, сахаром и солью, если известны
 async function remember(db: Tx, userId: string, m: MealInput) {
-  const key = m.name.trim().toLowerCase().slice(0, 200), v = { name: m.name, kcal: m.kcal, protein: m.protein, fat: m.fat, carbs: m.carbs, lastUsedOn: m.day };
+  const key = m.name.trim().toLowerCase().slice(0, 200), nut = m.fiber != null ? { fiber: m.fiber, sugar: m.sugar ?? null, salt: m.salt ?? null } : {};
+  const v = { name: m.name, kcal: m.kcal, protein: m.protein, fat: m.fat, carbs: m.carbs, lastUsedOn: m.day, ...nut };
   await db.insert(userFoods).values({ userId, key, ...v }).onConflictDoUpdate({ target: [userFoods.userId, userFoods.key], set: { ...v, uses: sql`${userFoods.uses} + 1` } });
 }
-export async function addMeal(db: Tx, userId: string, m: MealInput) {
+/**
+ * клетчатка, сахар и соль не пришли (вручную, «моё», справочник со старого клиента) — берём у своего блюда с тем же названием
+ * или у справочника при точном совпадении, в пересчёте на калории. Похожие, но не те же — не пишем: это уже оценка (см. nutrients.ts)
+ */
+async function fillNut(db: Tx, userId: string, m: MealInput): Promise<MealInput> {
+  if (m.fiber != null || m.sugar != null || m.salt != null || !m.kcal) return m;
+  const base = baseFoodName(m.name), keys = [...new Set([m.name, base].map(x => x.trim().toLowerCase().slice(0, 200)))];
+  const [mine] = await db.select().from(userFoods).where(and(eq(userFoods.userId, userId), inArray(userFoods.key, keys), isNotNull(userFoods.fiber))).limit(1);
+  const k = mine && mine.kcal > 0 ? m.kcal / mine.kcal : 0, r1 = (x: number | null) => x === null ? null : Math.round(x * k * 10) / 10;
+  const got = mine && k ? { fiber: r1(mine.fiber), sugar: r1(mine.sugar), salt: r1(mine.salt) } : fromCatalog(m.name, m.kcal);
+  return got ? { ...m, ...got } : m;
+}
+export async function addMeal(db: Tx, userId: string, input: MealInput) {
+  const m = await fillNut(db, userId, input);
   const [row] = await db.insert(meals).values({ userId, ...m, source: m.source ?? 'manual' }).returning();
   await recordEvent(db, mealEvent(userId, row!)); await remember(db, userId, m);
   return row!;
 }
 export async function updateMeal(db: Tx, userId: string, id: string, m: MealInput) {
-  const [row] = await db.update(meals).set({ ...m }).where(and(eq(meals.userId, userId), eq(meals.id, id))).returning();
+  // поля, которых нет в запросе (форма «вручную» не знает о клетчатке), остаются прежними
+  const set = Object.fromEntries(Object.entries(m).filter(([, v]) => v !== undefined));
+  const [row] = await db.update(meals).set(set).where(and(eq(meals.userId, userId), eq(meals.id, id))).returning();
   if (row) await recordEvent(db, mealEvent(userId, row));
   return row ?? null;
 }
@@ -72,7 +89,14 @@ export async function updateDrink(db: Tx, userId: string, id: string, v: { day: 
 /** свои блюда для подсказок: по запросу или самые частые */
 export async function myFoods(db: Tx, userId: string, q: string) {
   const where = q ? and(eq(userFoods.userId, userId), ilike(userFoods.name, `%${q.replace(/[%_\\]/g, '')}%`)) : eq(userFoods.userId, userId);
-  return db.select({ name: userFoods.name, kcal: userFoods.kcal, protein: userFoods.protein, fat: userFoods.fat, carbs: userFoods.carbs, uses: userFoods.uses }).from(userFoods).where(where).orderBy(desc(userFoods.uses), desc(userFoods.lastUsedOn)).limit(q ? 8 : 12);
+  return db.select({ name: userFoods.name, kcal: userFoods.kcal, protein: userFoods.protein, fat: userFoods.fat, carbs: userFoods.carbs, fiber: userFoods.fiber, sugar: userFoods.sugar, salt: userFoods.salt, uses: userFoods.uses }).from(userFoods).where(where).orderBy(desc(userFoods.uses), desc(userFoods.lastUsedOn)).limit(q ? 8 : 12);
+}
+
+/** дни месяца, где есть еда, напитки или фото в разборе */
+export async function loggedDays(db: Tx, userId: string, month: string) {
+  const from = `${month}-01`, w = sql`user_id = ${userId} and day >= ${from}::date and day < ${from}::date + interval '1 month'`;
+  const r = await db.execute<{ day: string }>(sql`select day::text as day from food_meals where ${w} union select day::text from food_drinks where ${w} union select day::text from food_drafts where ${w} order by 1`);
+  return r.rows.map(x => x.day);
 }
 
 /** итоги по дням за период (еда + калорийные напитки, вода) — для цели и статистики; дни без записей не возвращаются */

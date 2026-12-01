@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { addDays, diffDays, DRINKS } from '@bortjournal/core';
 import { bad, dayParam, guard, hmParam, HttpError, idParam, notFound, uid } from '../../core/http.js';
 import type { DB } from '../../db/index.js';
-import { addDrink, addMeal, dayFood, deleteEntry, myFoods, updateDrink, updateMeal, type MealInput } from './service.js';
+import { addDrink, addMeal, dayFood, deleteEntry, loggedDays, myFoods, updateDrink, updateMeal, type MealInput } from './service.js';
 import { aiEnabled, recognizeFood } from './ai.js';
 import { answerDraft, createDraft, deleteDraft, getDraft, listDrafts, retryDraft, takeReadyDraft } from './drafts.js';
 import { takeAi } from '../../core/ai-quota.js';
@@ -10,11 +10,13 @@ import { requireUser } from '../../core/auth.js';
 import { requireFeature } from '../../core/billing.js';
 import { searchCatalog } from './catalog.js';
 import { foodAnalysis, foodDaily } from './analysis.js';
+import { foodInsights } from './insights.js';
 import { userContext } from '../../core/context.js';
 
 const SLOTS = new Set(['breakfast', 'lunch', 'dinner', 'snack']), SOURCES = new Set(['manual', 'photo', 'text', 'db']);
 const n = (v: unknown, hi: number, name: string) => { const x = Number(String(v ?? 0).replace(',', '.')); if (!Number.isFinite(x) || x < 0 || x > hi) throw bad(`${name}: от 0 до ${hi}.`); return Math.round(x * 10) / 10; };
-const opt = (v: unknown, hi: number, name: string) => (v === undefined || v === null || v === '' ? null : n(v, hi, name));
+// не прислали — undefined (при правке остаётся прежнее), пусто — null (неизвестно)
+const opt = (v: unknown, hi: number, name: string) => (v === undefined ? undefined : v === null || v === '' ? null : n(v, hi, name));
 
 function mealBody(b: Record<string, unknown>): MealInput {
   const name = String(b.name ?? '').trim().slice(0, 200);
@@ -36,6 +38,12 @@ function drinkBody(b: Record<string, unknown>) {
 export async function foodRoutes(app: FastifyInstance, { db }: { db: DB }) {
   const preHandler = guard(db, 'base');
   app.get('/day', { preHandler }, async req => dayFood(db, uid(req), dayParam((req.query as any).day)));
+  // дни месяца с записями — точки в календаре выбора дня
+  app.get('/days', { preHandler }, async req => {
+    const m = String((req.query as any).month ?? '');
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)) throw bad('Месяц — в виде ГГГГ-ММ.');
+    return { month: m, days: await loggedDays(db, uid(req), m) };
+  });
   app.get('/mine', { preHandler }, async req => ({ items: await myFoods(db, uid(req), String((req.query as any).q ?? '').trim().slice(0, 60)) }));
   app.post('/meals', { preHandler }, async (req, reply) => reply.code(201).send(await addMeal(db, uid(req), mealBody((req.body ?? {}) as any))));
   app.put('/meals/:id', { preHandler }, async (req, reply) => (await updateMeal(db, uid(req), idParam((req.params as any).id), mealBody((req.body ?? {}) as any))) ?? notFound(reply));
@@ -77,6 +85,15 @@ export async function foodRoutes(app: FastifyInstance, { db }: { db: DB }) {
     if (from > to) throw bad('Начало периода позже конца.');
     if (diffDays(from, to) > 365) throw bad('Период — не больше года.');
     return foodDaily(db, uid(req), ctx, from, to);
+  });
+
+  // Pro: рекомендации, неделя к неделе, лучший день и ровность за период графика
+  app.get('/insights', { preHandler: pro }, async req => {
+    const q = req.query as { from?: string; to?: string }, ctx = await userContext(db, uid(req));
+    const to = q.to ? dayParam(q.to) : ctx.today, from = q.from ? dayParam(q.from) : addDays(to, -29);
+    if (from > to) throw bad('Начало периода позже конца.');
+    if (diffDays(from, to) > 365) throw bad('Период — не больше года.');
+    return foodInsights(db, uid(req), ctx, from, to);
   });
 
   // Pro: еда по фото или описанию
