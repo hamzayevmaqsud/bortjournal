@@ -21,9 +21,9 @@ const ICON: Record<AssistAction['type'], [string, string]> = {
 const NAMES: Record<AssistAction['type'], string> = { task: 'Задача', note: 'Заметка', meal: 'Еда', drink: 'Напиток', steps: 'Шаги', weight: 'Вес', habitCheck: 'Привычка', habit: 'Новая привычка', expense: 'Трата', date: 'Важная дата', study: 'Учёба' };
 
 /* ---------- одна строка-предложение ---------- */
-export function SuggestLine({ s, today, busy, onYes, onNo }: { s: Suggestion; today: string; busy?: boolean; onYes: () => void; onNo: () => void }) {
+export function SuggestLine({ s, today, busy, onYes, onNo, context }: { s: Suggestion; today: string; busy?: boolean; onYes: () => void; onNo: () => void; context?: AssistContext }) {
   return <div className="as-line" role="status">
-    <span className="as-t"><Icon name="star" />{suggestionText(s, today)}</span>
+    <span className="as-t"><Icon name="star" />{suggestionText(s, today, context)}</span>
     <span className="as-b">
       <button type="button" className="btn-accent" disabled={busy} onClick={onYes}>{busy ? <span className="spin" /> : 'Да'}</button>
       <button type="button" className="link-btn" disabled={busy} onClick={onNo}>Оставить как есть</button>
@@ -55,7 +55,7 @@ export function Review({ text, context, today, onApply, skip = [] }: { text: str
   const yes = async (s: Suggestion) => { setBusy('apply'); try { await onApply(s); setNo(x => new Set(x).add(keyOf(s))); } catch (e) { toast(errText(e), { err: true }); } finally { setBusy(null); } };
   if (!t) return null;
   return <div className="as-review">
-    {list.map(s => <SuggestLine key={keyOf(s)} s={s} today={today} busy={busy === 'apply'} onYes={() => void yes(s)} onNo={() => setNo(x => new Set(x).add(keyOf(s)))} />)}
+    {list.map(s => <SuggestLine key={keyOf(s)} s={s} today={today} context={context} busy={busy === 'apply'} onYes={() => void yes(s)} onNo={() => setNo(x => new Set(x).add(keyOf(s)))} />)}
     {worthReview(t) && ai?.text !== t && <button type="button" className="as-check" disabled={!!busy} onClick={() => void check()}>{busy === 'check' ? <span className="spin" /> : '✨'} Проверить</button>}
     {ai?.text === t && ai.note && !list.length && <small className="as-note" role="status">{ai.note}</small>}
   </div>;
@@ -64,7 +64,7 @@ export function Review({ text, context, today, onApply, skip = [] }: { text: str
 /* ---------- карточка подтверждения ---------- */
 interface Row { id: number; a: AssistAction; state?: 'ok' | 'err' | 'busy'; err?: string }
 type Cats = { out: Array<{ key: string; name: string; icon: string; archived: boolean }>; in: Array<{ key: string; name: string; icon: string; archived: boolean }> };
-const r1 = (n: number) => Math.round(n * 10) / 10;
+const r1 = (n: number) => Math.round(n * 10) / 10, dec = (n: number) => String(r1(n)).replace('.', ',');
 const scaleItem = (it: MealItem, grams: number): MealItem => {
   if (!it.grams || !(grams > 0)) return { ...it, grams };
   const k = grams / it.grams, m = (v?: number) => v === undefined ? undefined : r1(v * k);
@@ -89,8 +89,8 @@ function Fields({ a, set, today, cats }: { a: AssistAction; set: (a: AssistActio
       <ul className="ac-items">{a.items.map((it, i) => <li key={i}>
         <input className="in sm" value={it.name} maxLength={80} aria-label="Продукт" onChange={e => set({ ...a, items: a.items.map((x, j) => j === i ? { ...x, name: e.target.value } : x) })} />
         <label className="ac-g"><input className="in sm" inputMode="numeric" value={it.grams || ''} aria-label={`Порция «${it.name}», граммов`} onChange={e => set({ ...a, items: a.items.map((x, j) => j === i ? scaleItem(x, numIn(e.target.value)) : x) })} />г</label>
-        <small className="ac-k">{it.kcal} ккал · Б {r1(it.protein)} Ж {r1(it.fat)} У {r1(it.carbs)}</small>
-        {a.items.length > 1 && <button type="button" className="ac-x sm" aria-label={`Убрать «${it.name}»`} onClick={() => set({ ...a, items: a.items.filter((_, j) => j !== i) })}>×</button>}
+        {a.items.length > 1 ? <button type="button" className="ac-x sm" aria-label={`Убрать «${it.name}»`} onClick={() => set({ ...a, items: a.items.filter((_, j) => j !== i) })}>×</button> : <span />}
+        <small className="ac-k">{it.kcal} ккал · Б {dec(it.protein)} Ж {dec(it.fat)} У {dec(it.carbs)}</small>
       </li>)}</ul>
     </>;
     case 'drink': return <div className="ac-two">

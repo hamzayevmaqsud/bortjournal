@@ -94,7 +94,7 @@ export function TaskInput({ day, today, pro, onPro, onAdded, onMore, onShow, wid
     setBusy(true);
     try {
       await runAction({ type: 'task', title: list.title, day, time: null, minutes: null, note: null, subtasks: list.items, repeat: null }, today);
-      toast(`«${list.title}» — ${items(list.items.length)}`); done(); onAdded({ title: list.title, day, series: false });
+      toast(`«${list.title}» — ${items(list.items.length)}`); done(); changed({ title: list.title, day });
     } catch (e) { toast(errText(e), { err: true }); } finally { setBusy(false); }
   };
   // вставка столбика в однострочное поле: строки не слипаются, а идут через «; » — список узнаётся

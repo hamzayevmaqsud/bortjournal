@@ -53,14 +53,18 @@ export const items = (n: number) => `${n} ${plural(n, 'позиция', 'поз�
 const KIND_AS: Record<string, string> = { note: 'заметка', habit: 'привычка', habitCheck: 'отметка привычки', date: 'важная дата', task: 'задача', meal: 'еда', drink: 'напиток', expense: 'трата', study: 'учёба', steps: 'шаги', weight: 'вес' };
 
 /** одна строка предложения под полем */
-export function suggestionText(s: Suggestion, today: string): string {
+const SAME: Partial<Record<AssistContext, AssistAction['type']>> = { habit: 'habit', date: 'date', note: 'note', task: 'task', food: 'meal', expense: 'expense' };
+export function suggestionText(s: Suggestion, today: string, context?: AssistContext): string {
   switch (s.kind) {
     case 'list': return `${s.shopping ? 'Похоже на список покупок' : `Похоже на список «${s.title}»`} — создать? (${items(s.items.length)})`;
     case 'repeat': return `Сделать повторяющейся: ${ruleWords(s.rule)}${s.time ? ` в ${s.time}` : ''}? «${s.title}»`;
     case 'when': return `Поставить на ${s.day ? dayWords(s.day, today) : 'сегодня'}${s.time ? `, ${s.time}` : ''}? «${s.title}»`;
     case 'minutes': return `Длительность ${s.minutes} мин? «${s.title}»`;
     case 'title': return `Исправить: «${s.title}»?`;
-    case 'as': return `Это скорее ${KIND_AS[s.action.type] ?? 'другое'}: ${actionText(s.action, today)} — так и записать?`;
+    case 'as': {
+      const a = s.action, body = a.type === 'note' ? `«${a.text.slice(0, 80)}${a.text.length > 80 ? '…' : ''}»` : a.type === 'habit' ? `«${a.title}»${a.days.length < 7 ? ` (${a.days.length === 5 && !a.days.includes(0) && !a.days.includes(6) ? 'по будням' : `${a.days.length} дн. в неделю`})` : ''}` : actionText(a, today);
+      return context && SAME[context] === a.type ? `Заполнить: ${body}?` : `Это скорее ${KIND_AS[a.type] ?? 'другое'}: ${body} — так и записать?`;
+    }
     case 'many': return `Тут ${s.actions.length} ${plural(s.actions.length, 'запись', 'записи', 'записей')}: ${s.actions.map(a => actionText(a, today)).join('; ')} — записать все?`;
   }
 }
