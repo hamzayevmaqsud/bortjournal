@@ -4,6 +4,7 @@ import { recordEvents } from '../../core/events.js';
 import { dict, hm, isDay, list, num, optStr, owned, str, sum, uniqById } from '../../core/legacy.js';
 import type { ImportCheck, ImportContext, LegacyState } from '../../core/module.js';
 import { upsertByLegacy } from '../../db/upsert.js';
+import { ensureCats } from './categories.js';
 import { budgetEntries, budgets } from './schema.js';
 
 const cents = (v: unknown) => Math.round(num(v) * 100) / 100;
@@ -20,6 +21,8 @@ export async function importBudget({ db, userId, warn }: ImportContext, st: Lega
   const ids = await upsertByLegacy(db, budgetEntries, es.map(x => ({
     userId, legacyId: String(x.id), day: x.date, time: hm(x.time), kind: x.kind === 'in' ? 'in' : 'out', category: str(x.cat, 30) || 'other', amount: cents(x.amount), note: optStr(x.note, 80)
   })));
+  // ключи категорий из старого журнала — свои категории
+  await ensureCats(db, userId, true);
   await recordEvents(db, es.map(x => ({ userId, module: 'budget' as const, kind: x.kind === 'in' ? 'income' : 'expense', refId: ids.get(String(x.id)), day: x.date, time: hm(x.time), title: str(x.note, 80) || str(x.cat, 30), value: cents(x.amount), unit: str(b.cur, 3) || '₼' })));
 }
 

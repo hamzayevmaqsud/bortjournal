@@ -1,6 +1,7 @@
 /** Статистика денег за n дней (вкладка «Деньги» в «Статистике»): траты по дням, категории, доходы, последние периоды */
 import { and, eq, gte, lte } from 'drizzle-orm';
-import { addDays, budgetDay, budgetPeriod, MONEY_CATS } from '@bortjournal/core';
+import { addDays, budgetDay, budgetPeriod } from '@bortjournal/core';
+import { catsOf } from './categories.js';
 import { userContext } from '../../core/context.js';
 import type { Tx } from '../../db/index.js';
 import { budgetEntries, budgets } from './schema.js';
@@ -22,7 +23,7 @@ export async function budgetStats(db: Tx, userId: string, n: number) {
   const inR = outs.filter(e => e.day >= from), set = { amount: b.amount, startDay: b.startDay, savings: b.savings };
   const first = es.reduce<string | null>((a, e) => !a || e.day < a ? e.day : a, null);
   const cur = budgetPeriod(today, b.startDay), B = budgetDay(today, set, es.filter(e => e.day >= cur.from));
-  const catOf = (k: string) => MONEY_CATS.out.some(c => c[0] === k) ? k : 'other';
+  const outCats = (await catsOf(db, userId)).filter(c => c.kind === 'out'), catOf = (k: string) => outCats.some(c => c.key === k) ? k : 'other';
   return {
     configured: true as const, days: n, today, currency: b.currency, amount: b.amount,
     perDay: ds.map(day => ({ day, spent: sum(outs.filter(e => e.day === day)) })),
@@ -30,7 +31,7 @@ export async function budgetStats(db: Tx, userId: string, n: number) {
     income: sum(es.filter(e => e.kind === 'in' && e.day >= from)),
     base: round(B.total / cur.days),
     inLimit: first ? ds.filter(d => d < today && d >= first && budgetDay(d, set, es.filter(e => e.day >= budgetPeriod(d, b.startDay).from && e.day <= budgetPeriod(d, b.startDay).to)).leftToday >= 0).length : 0,
-    byCat: MONEY_CATS.out.map(([key, name, color]) => ({ key, name, color, sum: sum(inR.filter(e => catOf(e.category) === key)) })).filter(c => c.sum > 0).sort((a, c) => c.sum - a.sum),
+    byCat: outCats.map(({ key, name, icon, color }) => ({ key, name, icon, color, sum: sum(inR.filter(e => catOf(e.category) === key)) })).filter(c => c.sum > 0).sort((a, c) => c.sum - a.sum),
     periods: periods.map(p => ({ ...p, spent: sum(outs.filter(e => e.day >= p.from && e.day <= p.to)) }))
   };
 }

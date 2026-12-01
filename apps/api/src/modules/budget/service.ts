@@ -1,17 +1,21 @@
-import { and, eq, gte, lte } from 'drizzle-orm';
-import { addDays, budgetDay, budgetPeriod } from '@bortjournal/core';
+import { and, eq, gte, lte, sql } from 'drizzle-orm';
+import { addDays, budgetDay, budgetPeriod, defaultCurrency } from '@bortjournal/core';
 import type { DayContext } from '../../core/module.js';
 import type { Tx } from '../../db/index.js';
 import { budgetEntries, budgets } from './schema.js';
 
+/** spentToday — траты дня есть и без настроенного бюджета (тогда валюта — по умолчанию) */
 export async function budgetToday({ db, userId, day }: DayContext) {
   const [b] = await db.select().from(budgets).where(eq(budgets.userId, userId));
-  if (!b) return { configured: false };
+  if (!b) {
+    const [t] = await db.select({ s: sql<string>`coalesce(sum(${budgetEntries.amount}), 0)` }).from(budgetEntries).where(and(eq(budgetEntries.userId, userId), eq(budgetEntries.day, day), eq(budgetEntries.kind, 'out')));
+    return { configured: false, currency: defaultCurrency(), spentToday: Math.round(Number(t?.s ?? 0) * 100) / 100 };
+  }
   const p = budgetPeriod(day, b.startDay);
   const es = await db.select({ day: budgetEntries.day, kind: budgetEntries.kind, amount: budgetEntries.amount }).from(budgetEntries)
     .where(and(eq(budgetEntries.userId, userId), gte(budgetEntries.day, p.from), lte(budgetEntries.day, p.to)));
   const r = budgetDay(day, { amount: b.amount, startDay: b.startDay, savings: b.savings }, es);
-  return { configured: true, currency: b.currency, leftToday: r.leftToday, allow: r.allow, tomorrow: r.tomorrow, leftPeriod: r.leftPeriod };
+  return { configured: true, currency: b.currency, spentToday: r.today, leftToday: r.leftToday, allow: r.allow, tomorrow: r.tomorrow, leftPeriod: r.leftPeriod };
 }
 
 /** день в рамках бюджета и траты — с первой операции; без настроек бюджета — ничего */

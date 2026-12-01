@@ -148,6 +148,13 @@
       "when": 1793018285973,
       "tag": "0020_subtasks",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796111356515,
+      "tag": "0021_budget_categories",
+      "breakpoints": true
     }
   ]
 }
