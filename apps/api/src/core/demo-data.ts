@@ -401,10 +401,10 @@ export function demoData(seed: string, today: string, nowHm: string) {
   ].filter(q => q.book === 0 || kahn >= 410);
 
   const habits = [
-    { title: 'Медитация 10 минут', icon: '🧘', color: 'orange' },
-    { title: 'Витамины', icon: '💊', color: 'steps' },
-    { title: 'Без сладкого', icon: '🍫', color: 'books' },
-    { title: 'Лечь до 23:30', icon: '🌙', color: 'water' }
+    { title: 'Медитация 10 минут', icon: 'ic:lotus', color: 'orange' },
+    { title: 'Витамины', icon: 'ic:pill', color: 'steps' },
+    { title: 'Без сладкого', icon: 'ic:heart', color: 'books' },
+    { title: 'Лечь до 23:30', icon: 'ic:moon', color: 'water' }
   ];
   const gymPlans = [
     { name: 'Верх', weekdays: [1, 5], time: '19:00', exercises: UPPER.map(([key, sets]) => ({ exerciseKey: key, name: ex(key).name, sets })) },
