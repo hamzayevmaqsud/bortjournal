@@ -141,20 +141,19 @@ export function Plans({ today, sub, version, active = true, goalsAt, onAdd, onOp
       {blank && <p className="np-blank">Здесь соберутся задачи, привычки, заметки и важные даты. Начни с «Создать».</p>}
       <div className="np-wrap"><div className="np-cols" data-tour="plans-cols">
         {hasTasks && <div className="np-col np-tasks">
-          {top.length > 0 && <section className={`np-sec np-box day-panel ${day === today ? 'is-today' : ''}`} data-tour="plans-day" aria-labelledby="np-day">
-            <div className="np-h"><h2 id="np-day">{dayTitle(day, today)}</h2><small className={done === top.length ? 'all' : ''}>{done} из {top.length}</small></div>
-            {items === null ? <div className="skel" style={{ height: 90 }} /> : <Tasks draggable tasks={list} onAddSub={addSub} onToggle={toggle} onOpen={id => openTask(id, list)} />}
-          </section>}
-          {undatedTop > 0 && <section className={`np-sec np-box np-undated ${over === 'none' ? 'drop' : ''}`} {...drop(null)} aria-labelledby="np-undated">
-            <div className="np-h"><h2 id="np-undated"><Glyph name="clock" />Без даты</h2><small>{undatedTop} {plural(undatedTop, 'задача', 'задачи', 'задач')}</small></div>
-            <Tasks draggable tasks={undated} onAddSub={addSub} onToggle={toggle} onOpen={id => openTask(id, undated)} />
-          </section>}
-          {series.length > 0 && <details className="np-sec np-series">
-            <summary className="np-h"><h2>Повторяются</h2><small>{series.length} <Icon name="chev" className="ic" /></small></summary>
-            <div className="series-l">{series.map(x => <div key={x.id} className="series-r">
-              <Icon name="repeat" className="ic" /><span className="mid"><b>{x.title}</b><small>{x.text}{x.time ? ` · ${x.time.slice(0, 5)}` : ''}</small></span>
-              <button className="ico" aria-label={`Перестать повторять «${x.title}»`} title="Перестать повторять" onClick={() => stopSeries(x.id, x.title)}><Icon name="trash" /></button></div>)}</div>
-          </details>}
+          {(() => {
+            // одна плоскость: задачи дня, «без даты» (с пометкой) и повторы, которых в этот день нет (бледнее, в конце)
+            const both = [...list, ...undated], noDate = new Set(undated.map(t => t.id)), allTop = top.length + undatedTop, allDone = done + undated.filter(t => !t.parentId && t.done).length;
+            const here = new Set(list.filter(t => t.repeat).map(t => t.title.toLowerCase())), rest = series.filter(x => !here.has(x.title.toLowerCase()));
+            if (!allTop && !rest.length) return null;
+            return <section className={`np-sec np-box day-panel ${day === today ? 'is-today' : ''} ${over === 'none' ? 'drop' : ''}`} {...drop(null)} data-tour="plans-day" aria-labelledby="np-day">
+              <div className="np-h"><h2 id="np-day">{dayTitle(day, today)}</h2>{allTop > 0 && <small className={allDone === allTop ? 'all' : ''}>{allDone} из {allTop}</small>}</div>
+              {items === null ? <div className="skel" style={{ height: 90 }} /> : allTop > 0 && <Tasks draggable tasks={both} undated={noDate} onAddSub={addSub} onToggle={toggle} onOpen={id => openTask(id, noDate.has(id) ? undated : list)} />}
+              {rest.length > 0 && <div className="series-l">{rest.map(x => <div key={x.id} className="series-r">
+                <Icon name="repeat" className="ic" /><span className="mid"><b>{x.title}</b><small>{x.text}{x.time ? ` · ${x.time.slice(0, 5)}` : ''}</small></span>
+                <button className="ico" aria-label={`Перестать повторять «${x.title}»`} title="Перестать повторять" onClick={() => stopSeries(x.id, x.title)}><Icon name="trash" /></button></div>)}</div>}
+            </section>;
+          })()}
         </div>}
         {hasMid && <div className="np-col np-mid">
           {habits.length > 0 && <Habits day={day} today={today} isToday={day === today} paper version={v + version} onOpen={h => setSheet({ kind: 'habit', habit: h })} />}

@@ -1,6 +1,6 @@
 /**
  * «Еда» — одна страница: сверху день (дата с календарём, одна кнопка «Добавить», кольцо КБЖУ, записи по приёмам пищи, напитки),
- * ниже — анализ (Pro): график по дням (неделя / месяц / полгода, у каждого ряда своя полоса и норма пунктиром),
+ * ниже — анализ (Pro): график по дням (неделя / месяц / полгода, калории и БЖУ на одном графике, у каждого норма пунктиром),
  * рекомендации по важности, неделя к неделе, средние против нормы, ровность и лучший день.
  */
 import { can } from '../lib/features';
@@ -11,7 +11,7 @@ import { fmt, fmt1, plural, WDF } from '../lib/format';
 import { judge, judgeCaf, judgeNut, judgeWater, type Verdict } from '../lib/judge';
 import { buzz, useCountUp } from '../lib/motion';
 import { human } from '../components/Charts';
-import { estOf, FoodChart, FoodTable, isNut, normOf, SER, serOf, val, type FoodSeries, type SKey } from '../components/FoodChart';
+import { CHART_KEYS, estOf, FoodChart, FoodTable, isNut, normOf, SER, serOf, val, type FoodSeries, type SKey } from '../components/FoodChart';
 import { Icon } from '../components/Icon';
 import { HelpButton } from '../components/HelpButton';
 import { useToast } from '../components/Toasts';
@@ -223,7 +223,7 @@ const SEL0: SKey[] = ['kcal'];
 function Analysis({ today, version, onDay }: { today: string; version: number; onDay: (d: string) => void }) {
   const [range, setRange] = useState<string>(() => recall<string>('food-range') ?? 'month');
   // выбранные ряды помним; пустой выбор тоже можно — тогда подсказка
-  const [sel, setSel] = useState<SKey[]>(() => { const v = recall<SKey[]>('food-sel'); return Array.isArray(v) ? v.filter(k => SER.some(s => s.k === k)) : SEL0; });
+  const [sel, setSel] = useState<SKey[]>(() => { const v = recall<SKey[]>('food-sel'); return Array.isArray(v) ? v.filter(k => CHART_KEYS.includes(k)) : SEL0; });
   const [data, setData] = useState<FoodSeries | null>(null), [ins, setIns] = useState<Insights | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   useEffect(() => {
     const len = RANGES.find(r => r[0] === range)![2], q = `from=${addDays(today, -(len - 1))}&to=${today}`; setBusy(true); setErr('');
@@ -245,12 +245,12 @@ function Analysis({ today, version, onDay }: { today: string; version: number; o
     {err && <p className="form-err">{err}</p>}
     <div className="wgrid">
       <section className="wc span12 fch-card">
-        <div className="fch-chips" role="group" aria-label="Что показать на графике">{SER.map(s => { const on = sel.includes(s.k);
+        <div className="fch-chips" role="group" aria-label="Что показать на графике">{SER.filter(s => CHART_KEYS.includes(s.k)).map(s => { const on = sel.includes(s.k);
           return <button key={s.k} type="button" aria-pressed={on} className={`fchip ${on ? 'on' : ''} ${s.k === 'kcal' ? 'k' : ''} ${data && !has(s.k) ? 'empty' : ''}`} style={{ ['--c' as string]: s.color }} onClick={() => toggle(s.k)} title={data && !has(s.k) ? 'За этот период данных нет' : undefined}>
             <i aria-hidden="true" />{s.name}{data && !has(s.k) && <small>нет данных</small>}</button>; })}
           {sel.length > 1 && <button type="button" className="fchip-clear" onClick={() => { buzz(6); setSel(remember('food-sel', [])); }}>Снять все</button>}</div>
         {data ? <FoodChart data={data} sel={sel} onDay={onDay} busy={busy} /> : <div className="skel" style={{ height: 300 }} />}
-        {sel.length > 0 && <p className="card-note fch-note">У каждого показателя своя полоса и <b>своя норма — пунктир его цвета</b>; у калорий, жиров и углеводов мягкая полоса — ±10% от нормы.
+        {sel.length > 0 && <p className="card-note fch-note">Калории — по левой шкале, белки, жиры и углеводы — по правой, в граммах. <b>Норма каждого — пунктир его цвета</b>; у калорий мягкая полоса — ±10% от нормы.
           {noNorm.length > 0 && ` У ряда «${noNorm.map(k => serOf(k).name).join('», «')}» нормы нет.`}{sel.some(isNut) && ' Клетчатка, сахар и соль — из фото, описания и справочника; где их нет, оценка по названию блюда (≈).'}</p>}
         {data && <FoodTable data={data} sel={sel} />}
       </section>

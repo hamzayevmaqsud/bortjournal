@@ -278,3 +278,6 @@
 /* телефон: кнопки даты шире (44px) — в сетке календаря это не нужно */
 .app .food-page2 .datenav .fdp-pop .fdp-grid button,.app .food-page2 .datenav .fdp-pop .fdp-head button,.app .food-page2 .datenav .fdp-pop .fdp-foot button{min-width:0}
 .app .food-page2 .datenav .fdp-pop .fdp-head button{width:36px;height:36px}
+
+/* общий график: подпись в конце линии */
+.fch-end{font:700 11px var(--sans);paint-order:stroke;stroke:var(--card);stroke-width:3px}

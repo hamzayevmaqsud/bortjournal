@@ -419,3 +419,9 @@
 .wcal-hev b span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wcal-hev b .hb-mark{border-radius:5px;box-shadow:none;background:none}
 .wcal-hev b .hb-mark .gl{width:100%;height:100%}
+
+/* одна плоскость задач: «без даты» — маленькой пометкой, повторы без задачи на этот день — бледнее, в конце */
+.tag-nodate{display:inline-flex;align-items:center;margin-left:8px;padding:1px 8px;border-radius:999px;border:1px dashed var(--line-2);font:600 11px/1.6 var(--sans);color:var(--text-3);vertical-align:2px;white-space:nowrap}
+.day-panel .series-l{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line-2)}
+.day-panel .series-r{opacity:.78}
+.day-panel .series-r:hover{opacity:1}

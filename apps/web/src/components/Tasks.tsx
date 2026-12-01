@@ -14,7 +14,7 @@ const sorted = (ts: Task[]) => [...ts].sort((a, b) => Number(a.done) - Number(b.
 
 /** draggable — задачу можно перетащить мышью на другой день (в «Планах»): id уходит в dataTransfer как text/x-task */
 /** limit — показать только столько ближайших (несделанные по времени), остальное — по «Ещё N» */
-export function Tasks({ tasks: all, onToggle, onOpen, onAddSub, draggable, limit, empty = 'Задач на этот день нет. Поставить можно в «Планах».' }: { tasks: Task[]; limit?: number; onToggle: (id: string) => void; onOpen?: (id: string) => void; onAddSub?: (parentId: string, title: string) => Promise<void> | void; draggable?: boolean; empty?: string }) {
+export function Tasks({ tasks: all, onToggle, onOpen, onAddSub, draggable, limit, undated, empty = 'Задач на этот день нет. Поставить можно в «Планах».' }: { tasks: Task[]; limit?: number; undated?: Set<string>; onToggle: (id: string) => void; onOpen?: (id: string) => void; onAddSub?: (parentId: string, title: string) => Promise<void> | void; draggable?: boolean; empty?: string }) {
   const box = useRef<HTMLDivElement>(null), prev = useRef(new Map<string, number>());
   // верхний уровень — задачи без родителя в этом списке; подзадачи — по родителю
   const ids = new Set(all.map(t => t.id)), tasks = all.filter(t => !t.parentId || !ids.has(t.parentId));
@@ -57,7 +57,7 @@ export function Tasks({ tasks: all, onToggle, onOpen, onAddSub, draggable, limit
         onDragStart={draggable && !depth ? e => { e.dataTransfer.setData('text/x-task', t.id); e.dataTransfer.effectAllowed = 'move'; e.currentTarget.classList.add('dragging'); } : undefined} onDragEnd={draggable && !depth ? e => e.currentTarget.classList.remove('dragging') : undefined}>
         <button className="cbx" aria-label={`${t.done ? 'Вернуть' : 'Сделано'}: ${t.title}`} aria-pressed={t.done} onClick={e => { buzz(t.done ? 8 : [10, 30, 10]); if (!t.done) celebrate(e.currentTarget); onToggle(t.id); }}><Icon name="check" className="" /></button>
         <span className="tt" onClick={() => onOpen?.(t.id)} style={onOpen ? { cursor: 'pointer' } : undefined}
-          role={onOpen ? 'button' : undefined} tabIndex={onOpen ? 0 : undefined} onKeyDown={onOpen ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(t.id); } } : undefined}>{t.prio && <b className="prio">!</b>}{t.title}{t.repeat && <Icon name="repeat" className="ic rep" />}</span>
+          role={onOpen ? 'button' : undefined} tabIndex={onOpen ? 0 : undefined} onKeyDown={onOpen ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(t.id); } } : undefined}>{t.prio && <b className="prio">!</b>}{t.title}{t.repeat && <Icon name="repeat" className="ic rep" />}{!depth && undated?.has(t.id) && <span className="tag-nodate">без даты</span>}</span>
         {sub && sub.n > 0 && (ch.length
           ? <button type="button" className={`sub-n ${sub.done === sub.n ? 'all' : ''}`} onClick={() => toggleOpen(t.id)} aria-expanded={isOpen} aria-label={`Подзадачи: ${sub.done} из ${sub.n}`}>{sub.done}/{sub.n}<Icon name="chev" className={`ic ${isOpen ? 'up' : ''}`} /></button>
           : <span className={`sub-n ${sub.done === sub.n ? 'all' : ''}`} title="Подзадачи — в «Планах»">{sub.done}/{sub.n}</span>)}

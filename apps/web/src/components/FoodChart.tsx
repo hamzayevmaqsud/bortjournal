@@ -1,6 +1,6 @@
 /**
- * График питания по дням — дорожки: у каждого выбранного показателя своя полоса в своих единицах
- * и своя норма пунктиром его цвета (одна ось на полосу, без двойных шкал). Ось дней — общая:
+ * График питания по дням — один общий: калории (жирная линия, шкала слева) и белки, жиры, углеводы (граммы, шкала справа)
+ * наложены друг на друга; у каждого — норма пунктиром своего цвета. Ось дней — общая:
  * наведение или касание показывает день во всех полосах сразу; стрелки ← → ходят по дням, Enter открывает день.
  * Под графиком — таблица по дням (то же без наведения). Клетчатка, сахар и соль с оценкой помечены «≈».
  */
@@ -27,6 +27,8 @@ export const SER: SerDef[] = [
   { k: 'water', name: 'Вода', short: 'Вода', unit: 'л', color: 'var(--c-water)', kind: 'min', f: L }
 ];
 export const serOf = (k: SKey) => SER.find(s => s.k === k)!;
+/** на графике — только калории и БЖУ */
+export const CHART_KEYS: SKey[] = ['kcal', 'protein', 'fat', 'carbs'];
 /** подпись нормы: около — «норма», минимум — «от», потолок — «до» */
 export const normWord = (s: SerDef) => s.kind === 'max' ? 'до' : s.kind === 'min' ? 'от' : 'норма';
 export const isNut = (k: SKey): k is NutKey => k === 'fiber' || k === 'sugar' || k === 'salt';
@@ -65,22 +67,24 @@ export function FoodChart({ data, sel, onDay, busy }: { data: FoodSeries; sel: S
   const liveI = days.findIndex(d => d.day === data.today);
   const cut = days.length < data.days.length ? days[0]!.day : null;
 
-  // полосы: одна — высокая, несколько — делят высоту, но не ниже читаемой
-  const PL = narrow ? 40 : 50, PR = narrow ? 8 : 14, TH = 22, GAP = 14, XB = 24, pw = Math.max(10, w - PL - PR);
-  const ph = k <= 1 ? (narrow ? 200 : 260) : Math.max(narrow ? 62 : 76, Math.floor((narrow ? 300 : 400) / k));
-  const H = k ? k * (TH + ph) + (k - 1) * GAP + XB : 0, bottom = H - XB;
+  // один график: калории — по левой шкале, граммы (БЖУ) — по правой; без калорий граммы идут слева
+  const kc = shown.find(t => t.k === 'kcal'), gs = shown.filter(t => t.k !== 'kcal'), gRight = !!kc && gs.length > 0;
+  const PL = narrow ? 40 : 52, PR = gRight ? (narrow ? 36 : 46) : (narrow ? 8 : 14), TH = 30, XB = 24, pw = Math.max(10, w - PL - PR);
+  const ph = narrow ? 230 : 320, H = k ? TH + ph + XB : 0, bottom = TH + ph;
   const step = n > 1 ? pw / (n - 1) : 0, x = (i: number) => PL + (n > 1 ? i * step : pw / 2);
-  const lanes = shown.map((s, li) => {
-    const top = li * (TH + ph + GAP) + TH, nn = norms[s.k];
-    const vals = days.map(d => val(d, s.k)), mx = Math.max(0, ...vals.map(v => v ?? 0));
-    // верх полосы — полторы нормы или максимум периода: видно и норму, и выбросы, ничего не срезано
-    const max = Math.max(nn.n * 1.5, mx * 1.06, 0.1);
-    const y = (v: number) => top + ph * (1 - Math.min(v, max) / max);
-    const pts: Array<{ i: number; v: number }> = []; vals.forEach((v, i) => { if (v !== null) pts.push({ i, v }); });
-    const done = pts.filter(p => p.i !== liveI), live = pts.find(p => p.i === liveI), prev = done.at(-1);
-    const path = (ps: typeof pts) => ps.map((p, j) => `${j ? 'L' : 'M'}${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`).join('');
-    return { s, top, nn, max, y, pts, main: path(done), live: live && prev ? path([prev, live]) : '', est: days.some(d => estOf(d, s.k)) };
+  const maxOf = (ks: SerDef[]) => Math.max(0.1, ...ks.flatMap(t => [norms[t.k].n * 1.5, ...days.map(d => (val(d, t.k) ?? 0) * 1.06)]));
+  const kMax = kc ? maxOf([kc]) : 1, gMax = gs.length ? maxOf(gs) : 1;
+  const yK = (v: number) => TH + ph * (1 - Math.min(v, kMax) / kMax), yG = (v: number) => TH + ph * (1 - Math.min(v, gMax) / gMax);
+  const lanes = shown.map(t => {
+    const nn = norms[t.k], y = t.k === 'kcal' ? yK : yG, max = t.k === 'kcal' ? kMax : gMax;
+    const pts: Array<{ i: number; v: number }> = []; days.forEach((d, i) => { const v = val(d, t.k); if (v !== null) pts.push({ i, v }); });
+    const done = pts.filter(q => q.i !== liveI), live = pts.find(q => q.i === liveI), prev = done.at(-1);
+    const path = (ps: typeof pts) => ps.map((q, j) => `${j ? 'L' : 'M'}${x(q.i).toFixed(1)},${y(q.v).toFixed(1)}`).join('');
+    return { s: t, nn, max, y, pts, main: path(done), live: live && prev ? path([prev, live]) : '' };
   });
+  // деления шкал: 0, половина, верх — круглыми числами
+  const ticks = (mx: number) => [0, mx / 3, (mx * 2) / 3, mx].map(v => v >= 100 ? Math.round(v / 50) * 50 : Math.round(v));
+  const leftT = kc ? ticks(kMax) : gs.length ? ticks(gMax) : [], rightT = gRight ? ticks(gMax) : [];
 
   // метки по X: неделя — каждый день, месяц — через несколько, полгода — первое число месяца
   const xt: Array<[number, string]> = [];
@@ -99,7 +103,7 @@ export function FoodChart({ data, sel, onDay, busy }: { data: FoodSeries; sel: S
   // ничего не выбрано — мягкая подсказка вместо пустых осей
   const empty = <div className="fch-empty">
     <svg viewBox="0 0 320 80" aria-hidden="true" preserveAspectRatio="none"><line x1="0" x2="320" y1="44" y2="44" /><path d="M0,52 L40,38 L80,47 L120,30 L160,50 L200,41 L240,56 L280,36 L320,44" /></svg>
-    <p><b>Выбери показатель</b><span>Нажми на чип выше — можно несколько: у каждого своя полоса и своя норма пунктиром.</span></p>
+    <p><b>Выбери показатель</b><span>Нажми на чип выше — можно несколько: линии ложатся на один график, у каждой своя норма пунктиром.</span></p>
   </div>;
 
   // словами для читалок экрана: средние видимых рядов против нормы
@@ -114,27 +118,25 @@ export function FoodChart({ data, sel, onDay, busy }: { data: FoodSeries; sel: S
     {w > 0 && k > 0 && <>
       <svg width={w} height={H} role="img" aria-label={aria} className="fch-svg">
         {liveI >= 0 && <rect x={x(liveI) - Math.max(3, step / 2)} y={TH} width={Math.max(6, step)} height={bottom - TH} className="fch-live" />}
-        {lanes.map(l => { const ny = l.y(l.nn.n), big = ph >= 120, nl = `${normWord(l.s)} ${l.s.f(l.nn.n)} ${l.s.unit}`;
-          return <g key={`${l.s.k}-${data.from}`} style={{ ['--c' as string]: l.s.color }}>
-            {/* заголовок полосы: ключ-линия цвета ряда, название и единицы — цветом текста; справа — норма */}
-            <line x1={PL} x2={PL + 12} y1={l.top - 10} y2={l.top - 10} className={`fch-key ${l.s.k === 'kcal' ? 'bold' : ''}`} />
-            <text x={PL + 18} y={l.top - 6} className="fch-lt">{l.s.name}<tspan className="fch-lu"> · {l.s.unit}{l.est ? ' · ≈ часть оценена' : ''}</tspan></text>
-            {l.nn.real && <><text x={PL + pw} y={l.top - 6} textAnchor="end" className="fch-nl">{nl}</text>
-              <line x1={PL + pw - nl.length * 6.4 - 22} x2={PL + pw - nl.length * 6.4 - 6} y1={l.top - 10} y2={l.top - 10} className="fch-norm" /></>}
-            <line x1={PL} x2={PL + pw} y1={l.top + ph} y2={l.top + ph} className="fch-base" />
-            {big && [0.5, 1.5].map(r => l.nn.n * r < l.max * 0.95 && <g key={r}><line x1={PL} x2={PL + pw} y1={l.y(l.nn.n * r)} y2={l.y(l.nn.n * r)} className="fch-grid" />
-              <text x={PL - 6} y={l.y(l.nn.n * r) + 4} textAnchor="end" className="fch-yl">{l.s.f(l.nn.n * r)}</text></g>)}
-            <text x={PL - 6} y={l.top + ph + 4} textAnchor="end" className="fch-yl">0</text>
-            {/* норма — пунктир цвета ряда; у «держаться около» — ещё мягкая полоса ±10% */}
-            {l.s.kind === 'target' && l.nn.real && <rect x={PL} y={l.y(l.nn.n * 1.1)} width={pw} height={Math.max(0, l.y(l.nn.n * 0.9) - l.y(l.nn.n * 1.1))} className="fch-band" />}
-            {l.nn.real && <line x1={PL} x2={PL + pw} y1={ny} y2={ny} className="fch-norm" />}
-            {l.nn.real && <text x={PL - 6} y={ny + 4} textAnchor="end" className="fch-yl on">{l.s.f(l.nn.n)}</text>}
-            {l.main && <path d={l.main} pathLength={1} className={`fch-line ${l.s.k === 'kcal' ? 'bold' : ''}`} />}
-            {l.live && <path d={l.live} className={`fch-line fch-line-live ${l.s.k === 'kcal' ? 'bold' : ''}`} />}
-            {/* одиночная точка (одна запись за период) — кружок, иначе её не видно */}
-            {l.pts.length === 1 && <circle cx={x(l.pts[0]!.i)} cy={l.y(l.pts[0]!.v)} r={3.5} className="fch-dot" />}
-            {hd && (() => { const v = val(hd, l.s.k); return v === null ? null : <circle cx={hx} cy={l.y(v)} r={4.5} fill={l.s.color} className="fch-hdot" />; })()}
-          </g>; })}
+        {/* сетка и шкалы: слева — ккал (или граммы, если калории выключены), справа — граммы БЖУ */}
+        {leftT.map((v, j) => { const yy = kc ? yK(v) : yG(v); return <g key={`l${j}`}><line x1={PL} x2={PL + pw} y1={yy} y2={yy} className={j ? 'fch-grid' : 'fch-base'} />
+          <text x={PL - 6} y={yy + 4} textAnchor="end" className="fch-yl">{fmt(v)}</text></g>; })}
+        {rightT.map((v, j) => <text key={`r${j}`} x={PL + pw + 6} y={yG(v) + 4} className="fch-yl">{fmt(v)}</text>)}
+        <text x={PL - 6} y={TH - 16} textAnchor="end" className="fch-yl on">{kc ? 'ккал' : 'г'}</text>
+        {gRight && <text x={PL + pw + 6} y={TH - 16} className="fch-yl on">г</text>}
+        {/* нормы — пунктиром цвета ряда; у калорий — ещё мягкая полоса ±10% */}
+        {lanes.map(l => l.nn.real && <g key={`n-${l.s.k}`} style={{ ['--c' as string]: l.s.color }}>
+          {l.s.k === 'kcal' && <rect x={PL} y={l.y(l.nn.n * 1.1)} width={pw} height={Math.max(0, l.y(l.nn.n * 0.9) - l.y(l.nn.n * 1.1))} className="fch-band" />}
+          <line x1={PL} x2={PL + pw} y1={l.y(l.nn.n)} y2={l.y(l.nn.n)} className="fch-norm" />
+        </g>)}
+        {lanes.map(l => <g key={`${l.s.k}-${data.from}`} style={{ ['--c' as string]: l.s.color }}>
+          {l.main && <path d={l.main} pathLength={1} className={`fch-line ${l.s.k === 'kcal' ? 'bold' : ''}`} />}
+          {l.live && <path d={l.live} className={`fch-line fch-line-live ${l.s.k === 'kcal' ? 'bold' : ''}`} />}
+          {l.pts.length === 1 && <circle cx={x(l.pts[0]!.i)} cy={l.y(l.pts[0]!.v)} r={3.5} className="fch-dot" />}
+          {/* подпись в конце линии */}
+          {l.pts.length > 0 && !narrow && <text x={x(l.pts.at(-1)!.i) - 4} y={l.y(l.pts.at(-1)!.v) - 8} textAnchor="end" className="fch-end" style={{ fill: l.s.color }}>{l.s.short}</text>}
+          {hd && (() => { const v = val(hd, l.s.k); return v === null ? null : <circle cx={hx} cy={l.y(v)} r={4.5} fill={l.s.color} className="fch-hdot" />; })()}
+        </g>)}
         {xt.map(([i, t]) => <text key={i} x={x(i)} y={H - 6} textAnchor={i === 0 && n > 8 ? 'start' : i === n - 1 && n > 8 ? 'end' : 'middle'} className="fch-xl">{t}</text>)}
         {hd && <line x1={hx} x2={hx} y1={TH - 4} y2={bottom} className="fch-cross" />}
       </svg>
