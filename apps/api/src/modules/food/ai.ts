@@ -4,6 +4,7 @@
  * Мягкий дневной лимит на человека, чтобы один не выел общую квоту.
  */
 import { AI, gemini } from '../../core/gemini.js';
+import { cleanFoodItem, NUTRITION as N } from '../../core/nutrition.js';
 export { aiEnabled } from '../../core/gemini.js';
 
 const SCALES: Record<string, string> = {
@@ -16,18 +17,18 @@ const SCALES: Record<string, string> = {
 const PROMPT = `Ты нутрициолог. По фото и/или текстовому описанию оцени, что съедено, и посчитай калории и БЖУ.
 Правила:
 - Разбей на отдельные позиции: каждый продукт, соус, масло, напиток — отдельной строкой. Названия по-русски, коротко.
-- Для каждой позиции: вес порции в граммах и калории, белки, жиры, углеводы на ВСЮ порцию (не на 100 г). Округляй: граммы до 5, ккал до целых, БЖУ до 0,5.
-- Также на всю порцию: fiber — пищевые волокна (клетчатка), г; sugar — сахара всего, г; salt — соль, г (натрий × 2,5). Округляй до 0,5.
+${N.per}
+${N.extra}
 - Если фото нет, считай только по описанию. Если вес не указан, бери типичную порцию для этого блюда и confidence = "medium".
 - Размер порции оценивай по эталону, если он указан, иначе по тарелке (обычно 24–27 см), приборам и упаковке.
 - Если пользователь в подписи указал вес или состав, это главнее твоей оценки: бери его цифры, source = "user".
 - Если на фото видна этикетка с пищевой ценностью, считай по ней, source = "label". Иначе source = "estimate".
-- Учитывай скрытые калории: масло при жарке, заправки, соусы. Если они вероятны, но не видны, добавь их отдельной позицией с confidence = "low".
+${N.hidden}
 - confidence: "high" — продукт и вес очевидны, "medium" — продукт ясен, вес примерный, "low" — догадка.
 - questions: до 3 уточнений, только если ответ меняет итог больше чем на 15% (например, «на чём жарили?», «майонез обычный или лёгкий?»). У каждого 2–4 коротких варианта ответа. Если всё ясно — пустой массив.
-- Узнавай блюда азербайджанской, кавказской, среднеазиатской, турецкой и русской кухни и называй их привычно: плов, долма, кутабы, люля-кебаб, довга, гюрза, шах-плов, хинкали, манты, борщ, сырники и т. п. Калорийность бери по типичному домашнему рецепту.
+${N.dishes}
 - Если на фото общая посуда (казан, сковорода, противень, целая пицца, торт, общее блюдо на стол), считай одну стандартную порцию на человека и обязательно задай вопрос, сколько съедено (например, «1 тарелка / 2 тарелки / полтарелки»).
-- Проверь себя: ккал позиции ≈ белки×4 + углеводы×4 + жиры×9 (у алкоголя ещё 7 ккал на грамм спирта).
+${N.check}
 - Если на фото нет еды, is_food = false и пустой items.
 - comment: одно короткое предложение по-русски — что учтено или в чём главная неопределённость.`;
 const SCHEMA = {
@@ -51,20 +52,13 @@ export interface AiItem { name: string; grams: number; kcal: number; protein: nu
 export interface AiResult { isFood: boolean; items: AiItem[]; questions: Array<{ text: string; options: string[] }>; comment: string }
 export interface AiInput { image: string | null; mime: string; note: string; scale: string; answers: string[] }
 
-const clamp = (v: unknown, max: number) => Math.max(0, Math.min(max, Math.round((Number(v) || 0) * 2) / 2));
-
-
 export async function recognizeFood({ image, mime, note, scale, answers }: AiInput): Promise<AiResult> {
   const text = [PROMPT, SCALES[scale] ?? 'Эталона размера в кадре нет.', image ? '' : 'Фото нет — только текстовое описание.',
     note ? `${image ? 'Подпись пользователя' : 'Описание еды от пользователя'}: ${note}` : '',
     answers.length ? `Ответы пользователя на уточнения:\n${answers.map(a => `- ${a}`).join('\n')}` : ''].filter(Boolean).join('\n\n');
   // человек ждёт ответа на экране: быстрая модель с коротким обдумыванием (AI.food в core/gemini.ts)
   const out = await gemini(image ? [{ inline_data: { mime_type: mime, data: image } }, { text }] : [{ text }], SCHEMA, AI.food);
-  const items: AiItem[] = (Array.isArray(out?.items) ? out.items : []).slice(0, 20).map((it: any) => ({
-    name: String(it.name || 'Без названия').slice(0, 80), grams: clamp(it.grams, 3000), kcal: Math.round(clamp(it.kcal, 6000)),
-    protein: clamp(it.protein, 500), fat: clamp(it.fat, 500), carbs: clamp(it.carbs, 1000), fiber: clamp(it.fiber, 200), sugar: clamp(it.sugar, 500), salt: clamp(it.salt, 50),
-    confidence: ['high', 'medium', 'low'].includes(it.confidence) ? it.confidence : 'medium', source: ['estimate', 'label', 'user'].includes(it.source) ? it.source : 'estimate'
-  }));
+  const items: AiItem[] = (Array.isArray(out?.items) ? out.items : []).slice(0, 20).map(cleanFoodItem);
   const questions = (Array.isArray(out?.questions) ? out.questions : []).slice(0, 3)
     .map((q: any) => ({ text: String(q.text || '').slice(0, 160), options: (Array.isArray(q.options) ? q.options : []).slice(0, 4).map((o: unknown) => String(o).slice(0, 60)) }))
     .filter((q: { text: string; options: string[] }) => q.text && q.options.length);

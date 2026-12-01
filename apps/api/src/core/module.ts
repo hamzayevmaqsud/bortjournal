@@ -61,6 +61,9 @@ export interface Totals { tasksDone?: number; booksDone?: number; booksOwned?: n
  */
 export interface Nudge { key: string; kind: string; title: string; body: string; url: string; at?: number; every?: number }
 
+/** что помощнику ввода нужно знать о человеке, чтобы «отметь медитацию» и «потратил на продукты» попали в его привычку и категорию */
+export interface AssistHints { habits?: Array<{ id: string; title: string }>; categories?: Array<{ key: string; name: string; kind: 'in' | 'out' }> }
+
 export interface AppModule {
   name: ModuleName;
   importLegacy?(ctx: ImportContext, state: LegacyState): Promise<void>;
@@ -81,4 +84,6 @@ export interface AppModule {
   calendarItems?(db: Tx, userId: string, from: string, to: string, today: string): Promise<CalendarItem[]>;
   /** фоновые задания модуля: один проход по всему, чему пора (at — «сейчас»). Вызывает воркер, не API. Возвращает число обработанных */
   work?(db: DB, at?: Date): Promise<number>;
+  /** подсказки для помощника ввода (core/assist.ts): свои привычки, категории трат */
+  assistHints?(db: Tx, userId: string): Promise<AssistHints>;
 }
