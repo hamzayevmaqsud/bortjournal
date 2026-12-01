@@ -401,8 +401,8 @@ export function demoData(seed: string, today: string, nowHm: string) {
   ].filter(q => q.book === 0 || kahn >= 410);
 
   const habits = [
-    { title: 'Медитация 10 минут', icon: 'ic:lotus', color: 'orange' },
-    { title: 'Витамины', icon: 'ic:pill', color: 'steps' },
+    { title: 'Медитация 10 минут', icon: 'ic:lotus', color: 'orange', time: '07:30', minutes: 10 },
+    { title: 'Витамины', icon: 'ic:pill', color: 'steps', time: '09:00' },
     { title: 'Без сладкого', icon: 'ic:heart', color: 'books' },
     { title: 'Лечь до 23:30', icon: 'ic:moon', color: 'water' }
   ];

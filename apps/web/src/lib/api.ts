@@ -169,7 +169,7 @@ export interface DayEvent { id: string | null; module: string; kind: string; tim
 /** своя привычка на выбранный день: last7 — [день−6 … день] */
 /** days — дни недели (0 — вс), null — каждый день; planned — стоит ли в этом дне; plan7 — какие из last7 были по расписанию */
 export interface Habit { id: string; title: string; icon: string | null; color: string | null; sort: number; done: boolean; streak: number; last7: boolean[]
-  note?: string | null; days?: number[] | null; startOn?: string | null; minutes?: number | null; photo?: string | null; planned?: boolean; plan7?: boolean[] }
+  note?: string | null; days?: number[] | null; startOn?: string | null; minutes?: number | null; time?: string | null; photo?: string | null; planned?: boolean; plan7?: boolean[] }
 /** заметка-стикер: видна с day по until (null — пока не уберут); сделанная — в архиве */
 export interface Note { id: string; text: string; source: string; done: boolean; createdAt: string; day: string | null; until: string | null; color: string | null }
 /** важная дата: каждый год; next — ближайший день, years — сколько исполнится (если год известен) */

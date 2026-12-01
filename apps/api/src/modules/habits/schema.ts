@@ -1,7 +1,7 @@
 /** Свои привычки: список привычек человека и отметки «сделано» по дням */
 import { sql } from 'drizzle-orm';
 import { check, date, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import { createdAt, id, owner } from '../../db/columns.js';
+import { createdAt, hhmm, id, owner } from '../../db/columns.js';
 
 export const habits = pgTable('habits', {
   id: id(), userId: owner(),
@@ -19,6 +19,8 @@ export const habits = pgTable('habits', {
   startOn: date('start_on', { mode: 'string' }),
   /** сколько минут занимает; null — не задано */
   minutes: integer('minutes'),
+  /** во сколько — «ЧЧ:ММ» в поясе человека; null — в любое время дня */
+  time: hhmm('time'),
   /** своё фото вместо значка: ключ файла вне базы */
   photoKey: text('photo_key'),
   /** в архиве — не в списке и не в лимите; отметки остаются для истории */

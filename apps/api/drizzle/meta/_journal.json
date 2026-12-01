@@ -162,6 +162,13 @@
       "when": 1796112562773,
       "tag": "0022_budget_categories",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796114650153,
+      "tag": "0023_habit_time",
+      "breakpoints": true
     }
   ]
 }

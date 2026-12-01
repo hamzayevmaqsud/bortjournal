@@ -37,6 +37,12 @@ export const daysOf = (v: unknown) => {
   return ds.length === 7 ? null : ds;
 };
 export { minutesParam as minutesOf } from '../../core/http.js';
+/** время привычки «ЧЧ:ММ»; пусто — без времени */
+export const timeOf = (v: unknown) => {
+  if (v === null || v === undefined || v === '') return null;
+  if (typeof v !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) throw bad('Время — в виде ЧЧ:ММ, например 07:30.');
+  return v;
+};
 export const startOf = (v: unknown) => { if (v === null || v === undefined || v === '') return null; if (!isDay(v)) throw bad('Неверная дата начала.'); return v; };
 
 /** стоит ли привычка в этом дне: по дням недели и не раньше начала */
@@ -59,7 +65,7 @@ export const streakOf = (days: Set<string>, day: string, h: { days: number[] | n
 export type HabitRow = typeof habits.$inferSelect;
 const pub = (h: HabitRow, days: Set<string>, day: string) => ({
   id: h.id, title: h.title, icon: h.icon, color: h.color, sort: h.sort,
-  note: h.note, days: h.days ?? null, startOn: h.startOn, minutes: h.minutes,
+  note: h.note, days: h.days ?? null, startOn: h.startOn, minutes: h.minutes, time: h.time,
   /** своё фото: адрес с версией, чтобы новое фото не бралось из кэша */
   photo: h.photoKey ? `/api/habits/${h.id}/photo?v=${/-(\d+)\.jpg$/.exec(h.photoKey)?.[1] ?? 0}` : null,
   /** стоит ли в этом дне по расписанию */
@@ -101,13 +107,13 @@ export async function ownHabit(db: Tx, userId: string, id: string) {
 }
 
 /** новая привычка в конец списка; лимит и повтор названия проверяются здесь */
-export type HabitFields = { title: string; icon?: string | null; color?: string | null; note?: string | null; days?: number[] | null; startOn?: string | null; minutes?: number | null };
+export type HabitFields = { title: string; icon?: string | null; color?: string | null; note?: string | null; days?: number[] | null; startOn?: string | null; minutes?: number | null; time?: string | null };
 export async function addHabit(db: Tx, userId: string, v: HabitFields) {
   const hs = await activeHabits(db, userId);
   if (hs.length >= HABITS_LIMIT) throw bad(`Можно вести до ${HABITS_LIMIT} привычек. Убери лишнюю в архив.`);
   if (hs.some(h => h.title.toLowerCase() === v.title.toLowerCase())) throw bad('Такая привычка уже есть.');
   const color = v.color ?? HABIT_COLORS[hs.length % HABIT_COLORS.length]!;
-  const [h] = await db.insert(habits).values({ userId, title: v.title, icon: v.icon ?? null, color, note: v.note ?? null, days: v.days ?? null, startOn: v.startOn ?? null, minutes: v.minutes ?? null, sort: hs.reduce((a, x) => Math.max(a, x.sort + 1), 0) }).returning();
+  const [h] = await db.insert(habits).values({ userId, title: v.title, icon: v.icon ?? null, color, note: v.note ?? null, days: v.days ?? null, startOn: v.startOn ?? null, minutes: v.minutes ?? null, time: v.time ?? null, sort: hs.reduce((a, x) => Math.max(a, x.sort + 1), 0) }).returning();
   return h!;
 }
 

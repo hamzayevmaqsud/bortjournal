@@ -8,7 +8,7 @@ import { users } from '../../core/schema.js';
 import type { DB, Tx } from '../../db/index.js';
 import { habits } from './schema.js';
 import { PHOTOS } from './files.js';
-import { addHabit, colorOf, daysOf, habitHistory, habitOn, habitsOn, HABITS_LIMIT, type HabitFields, iconOf, minutesOf, noteOf, ownHabit, reorder, setCheck, startOf, titleOf } from './service.js';
+import { addHabit, colorOf, daysOf, habitHistory, habitOn, habitsOn, HABITS_LIMIT, type HabitFields, iconOf, minutesOf, noteOf, ownHabit, reorder, setCheck, startOf, timeOf, titleOf } from './service.js';
 
 /** «сегодня» у человека — по его часовому поясу */
 const localToday = async (db: Tx, userId: string) => { const [u] = await db.select({ tz: users.tzOffset }).from(users).where(eq(users.id, userId)); return localNow(u?.tz ?? 0).day; };
@@ -34,7 +34,7 @@ export async function habitsRoutes(app: FastifyInstance, { db }: { db: DB }) {
 
   app.post('/', { preHandler }, async (req, reply) => {
     const b = (req.body ?? {}) as Record<string, unknown>, userId = uid(req);
-    const h = await addHabit(db, userId, { title: titleOf(b.title), icon: iconOf(b.icon), color: colorOf(b.color), note: noteOf(b.note), days: daysOf(b.days), startOn: startOf(b.startOn), minutes: minutesOf(b.minutes) });
+    const h = await addHabit(db, userId, { title: titleOf(b.title), icon: iconOf(b.icon), color: colorOf(b.color), note: noteOf(b.note), days: daysOf(b.days), startOn: startOf(b.startOn), minutes: minutesOf(b.minutes), time: timeOf(b.time) });
     return reply.code(201).send(await habitOn(db, userId, h, await localToday(db, userId)));
   });
 
@@ -46,7 +46,7 @@ export async function habitsRoutes(app: FastifyInstance, { db }: { db: DB }) {
     return { ok: true };
   });
 
-  // переименовать, сменить значок, цвет, описание, дни недели, начало или длительность — меняется только присланное
+  // переименовать, сменить значок, цвет, описание, дни недели, начало, длительность или время — меняется только присланное
   app.put('/:id', { preHandler }, async (req, reply) => {
     const b = (req.body ?? {}) as Record<string, unknown>, userId = uid(req), id = idParam((req.params as { id: string }).id);
     const cur = await ownHabit(db, userId, id);
@@ -59,6 +59,7 @@ export async function habitsRoutes(app: FastifyInstance, { db }: { db: DB }) {
     if ('days' in b) set.days = daysOf(b.days);
     if ('startOn' in b) set.startOn = startOf(b.startOn);
     if ('minutes' in b) set.minutes = minutesOf(b.minutes);
+    if ('time' in b) set.time = timeOf(b.time);
     let h = cur;
     if (Object.keys(set).length) [h] = await db.update(habits).set(set).where(and(eq(habits.userId, userId), eq(habits.id, id))).returning() as [typeof cur];
     return habitOn(db, userId, h, await localToday(db, userId));

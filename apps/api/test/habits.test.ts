@@ -115,6 +115,23 @@ describe('привычки', () => {
     expect((await r('PUT', `/api/habits/${long.id}/check`, { done: true })).statusCode).toBe(404);
   });
 
+  it('время привычки: по желанию, ЧЧ:ММ, меняется и снимается', async () => {
+    const r = as(await login('other'));
+    const a = await r('POST', '/api/habits', { title: 'Зарядка', time: '07:00', minutes: 10 });
+    expect(a.statusCode).toBe(201);
+    expect(a.json()).toMatchObject({ title: 'Зарядка', time: '07:00', minutes: 10 });
+    const b = await r('POST', '/api/habits', { title: 'Чтение' });
+    expect(b.json().time).toBeNull();
+    for (const bad of ['7:00', '24:00', '12:60', 'утром', 700]) expect((await r('POST', '/api/habits', { title: `Плохое ${bad}`, time: bad })).statusCode).toBe(400);
+    expect((await r('PUT', `/api/habits/${a.json().id}`, { time: '21:30' })).json()).toMatchObject({ time: '21:30', minutes: 10, title: 'Зарядка' });
+    expect((await r('PUT', `/api/habits/${a.json().id}`, { title: 'Зарядка утром' })).json().time).toBe('21:30'); // не прислали — не трогаем
+    expect((await r('PUT', `/api/habits/${a.json().id}`, { time: '' })).json().time).toBeNull();
+    expect((await r('PUT', `/api/habits/${b.json().id}`, { time: '25:00' })).statusCode).toBe(400);
+    const l = (await r('GET', '/api/habits')).json().items;
+    expect(l.map((h: any) => h.time)).toEqual([null, null]);
+    for (const h of l) await r('POST', `/api/habits/${h.id}/archive`);
+  });
+
   it('история за период: привычки и отметки', async () => {
     const r = as(await login('owner'));
     const h = (await r('GET', `/api/habits/history?from=${addDays(today(), -6)}&to=${today()}`)).json();
