@@ -264,3 +264,6 @@
 .wide-page.today2.narrow .wgrid>.t-stack{flex-direction:row;gap:12px}
 .wide-page.today2.narrow .wgrid>.t-stack>.wc{flex:1 1 0;min-width:0}
 .wide-page.today2.narrow .wgrid>.t-minis{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+/* пустая серия: приглашение вместо «0 дней · 0 заморозок» */
+.statgroup b.st-go,.narrow .statgroup b.st-go{display:block;font:800 15px/1.2 var(--display);color:var(--orange-ink,var(--text));text-wrap:balance}

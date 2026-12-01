@@ -422,7 +422,7 @@ export function App() {
     if (P.study) moreSummary.study = P.study.quiz?.left ? `${P.study.quiz.left} ${plural(P.study.quiz.left, 'вопрос', 'вопроса', 'вопросов')} на сегодня` : P.study.minutes ? `${P.study.minutes} мин сегодня` : 'конспекты и вопросы';
     if (P.budget) moreSummary.budget = P.budget.configured && P.budget.leftToday !== undefined ? (P.budget.leftToday >= 0 ? `${fmt(Math.round(P.budget.leftToday))} ${P.budget.currency} можно сегодня` : `перерасход ${fmt(Math.round(-P.budget.leftToday))} ${P.budget.currency}`) : 'задай бюджет на месяц';
     if (P.books) moreSummary.books = P.books.reading ? `читаю: ${P.books.reading.title} · ${P.books.reading.pct}%` : 'полка и цель года';
-    moreSummary.stats = `серия ${data!.streak} ${plural(data!.streak, 'день', 'дня', 'дней')} · оценки дней`;
+    moreSummary.stats = data!.streak ? `серия ${data!.streak} ${plural(data!.streak, 'день', 'дня', 'дней')} · оценки дней` : 'начни серию сегодня · оценки дней';
     moreSummary.awards = 'награды за серии и рекорды';
   }
   moreSummary.reminders = me.profile?.settings?.remind?.off ? 'выключены' : 'вода, еда, задачи, тренировки';

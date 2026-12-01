@@ -188,10 +188,12 @@ export function TodayWide({ wide = true, data, day, today, sub, still, settings 
           {has('food') && <button onClick={() => onPro('Цель и прогноз')}><i><Icon name="today" />план</i><b>{fmt(data.plan.kcal)}<small>ккал</small></b><span>{data.plan.protein ? `белок ${fmt(data.plan.protein)} г` : 'норма по анкете'}</span></button>}
           {has('food') && <button onClick={onWeight}><i><Icon name="steps" />вес</i><b>{body?.weight ? fmt1(body.weight.kg) : '—'}<small>кг</small></b><span className={body?.weight?.today ? '' : 'go'}>{body?.weight?.today ? (data.isToday ? 'сегодня' : 'в этот день') : 'взвеситься →'}</span></button>}
           <button className="hot" onClick={() => onPro('Статистика')} title={fz ? FREEZE_HINT + (fz.frozen.length ? ` Заморожено: ${fz.frozen.map(d => d === addDays(data.now.day, -1) ? 'вчера' : `${+d.slice(8)} ${MON[+d.slice(5, 7) - 1]}`).join(', ')}.` : '') : undefined}
-            aria-label={`Серия: ${data.streak} ${plural(data.streak, 'день', 'дня', 'дней')} подряд${fz ? `, заморозок в запасе: ${fz.left}${fz.usedYesterday ? ', вчера заморожен' : ''}` : ''}. Открыть статистику`}>
-            <i><Icon name={look.streak} />серия</i><b>{data.streak}<small>{plural(data.streak, 'день', 'дня', 'дней')}</small></b>
+            aria-label={data.streak ? `Серия: ${data.streak} ${plural(data.streak, 'день', 'дня', 'дней')} подряд${fz ? `, заморозок в запасе: ${fz.left}${fz.usedYesterday ? ', вчера заморожен' : ''}` : ''}. Открыть статистику` : 'Серии пока нет — начни её сегодня. Открыть статистику'}>
+            <i><Icon name={look.streak} />серия</i>
+            {/* пустая серия — не «0 дней · 0 заморозок», а приглашение начать */}
+            {data.streak ? <b>{data.streak}<small>{plural(data.streak, 'день', 'дня', 'дней')}</small></b> : <b className="st-go">Начни серию сегодня</b>}
             {/* заморозки словами: «1 заморозка», а не голый значок с цифрой */}
-            <span>{fz ? <em className="st-fz"><Icon name="snow" className="" />{fz.usedYesterday ? 'вчера заморожен' : `${fz.left} ${plural(fz.left, 'заморозка', 'заморозки', 'заморозок')}`}</em> : 'подряд'}</span></button>
+            {(data.streak > 0 || !!fz?.left) && <span>{fz ? <em className="st-fz"><Icon name="snow" className="" />{fz.usedYesterday ? 'вчера заморожен' : `${fz.left} ${plural(fz.left, 'заморозка', 'заморозки', 'заморозок')}`}</em> : 'подряд'}</span>}</button>
         </div>}
       </div>
     </header>

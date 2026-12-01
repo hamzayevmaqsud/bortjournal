@@ -114,7 +114,7 @@ function Overview({ has, onOpenDay }: { has: (f: string) => boolean; onOpenDay?:
       <div className="ov-nums">
         <div><b>{d.nums.active365}</b><span>{plural(d.nums.active365, 'день', 'дня', 'дней')} с записями за год</span></div>
         <div><b>{d.nums.perfect365}</b><span>{plural(d.nums.perfect365, 'идеальный день', 'идеальных дня', 'идеальных дней')} (95%+)</span></div>
-        <div><b>{d.nums.streak}</b><span>{plural(d.nums.streak, 'день', 'дня', 'дней')} подряд · рекорд {d.nums.bestStreak}</span></div>
+        <div><b>{d.nums.streak}</b><span>{d.nums.streak ? `${plural(d.nums.streak, 'день', 'дня', 'дней')} подряд` : 'Начни серию сегодня'}{d.nums.bestStreak ? ` · рекорд ${d.nums.bestStreak}` : ''}</span></div>
         <div className="hot"><b>{d.nums.tiers}</b><span>{plural(d.nums.tiers, 'ступень', 'ступени', 'ступеней')} достижений</span></div>
       </div>
     </section>
