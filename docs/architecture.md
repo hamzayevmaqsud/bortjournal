@@ -104,6 +104,16 @@ cd apps/api && npx tsx scripts/import-legacy.ts [--data ../../data] [--user им
 - Модули отдают пункты календаря через `AppModule.calendarItems`; сейчас это задачи с датой (plans) и тренировки по плану на две недели (gym).
 - Воркер раз в 5 минут сверяет пункты с событиями календаря «Lumi» по отпечатку (`gcal_links`) и забирает события основного календаря в `gcal_events`. «Сегодня» отдаёт их полем `calendar`, лента дня рисует дорожку «Календарь».
 
+## Telegram-бот
+
+Код: `apps/api/src/core/telegram.ts`, таблица `telegram_links` (миграция `0024_telegram`). Без `TELEGRAM_BOT_TOKEN` всё выключено: раздела в настройках нет, вебхук отвечает 404.
+
+- **Привязка.** «Настройки» → «Telegram» → «Подключить Telegram»: сервер создаёт одноразовый код (15 минут, в базе только хеш) и ссылку `https://t.me/<бот>?start=<код>`. Бот получает `/start <код>` и привязывает чат. Один чат — один аккаунт. Отключить — кнопкой в настройках или `/stop` в боте; заблокированный бот отвязывается сам при первой неудачной отправке.
+- **Напоминания.** `remindTick` (core/reminders.ts) обходит и владельцев устройств с Web Push, и привязанные чаты; те же напоминания, те же выключатели и тот же `reminder_log`. Куда слать — `settings.remind.channel`: `push`, `telegram` или `both` (по умолчанию). Выбран Telegram, но он не привязан — остаётся push.
+- **Ввод.** Любое текстовое сообщение боту — через `captureFor` (modules/plans, тот же путь, что «Записать голосом»): задача или заметка; ответ — что сохранено и кнопка «Открыть Lumi». TODO: отдавать фразу помощнику ввода (core/assist.ts), когда он научится нескольким действиям.
+- **Вебхук** `POST /api/telegram/webhook` проверяет заголовок `X-Telegram-Bot-Api-Secret-Token` (`TELEGRAM_WEBHOOK_SECRET` или производный от токена). Хост из `PUBLIC_URL` должен быть в `ALLOWED_HOSTS`.
+- **Запуск:** BotFather → `/newbot` → токен в `.env` (`TELEGRAM_BOT_TOKEN`, по желанию `TELEGRAM_BOT_USERNAME`) → перезапуск API → `cd apps/api && npx tsx scripts/telegram-setup.ts` (вебхук и команды бота). Без публичного https-адреса: `npx tsx scripts/telegram-setup.ts --delete`, затем `npx tsx scripts/telegram-poll.ts`.
+
 ## Локальный запуск
 
 ```
