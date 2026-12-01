@@ -49,9 +49,11 @@ function Mock({ on, label, onAdd, children }: { on: boolean; label: string; onAd
     <button type="button" className="mock-cta" onClick={onAdd}><Icon name="plus" />{label}</button>
   </div>;
 }
-/** нормы БЖУ: из настроек, а если не заданы — от калорий (25% белки, 30% жиры, 45% углеводы) */
-const macroNorm = (n: { kcal: number; protein: number; fat: number; carbs: number }): Record<string, number> => ({
-  p: n.protein || Math.round(n.kcal * 0.25 / 4), f: n.fat || Math.round(n.kcal * 0.3 / 9), c: n.carbs || Math.round(n.kcal * 0.45 / 4) });
+/** нормы БЖУ: из настроек, а если не заданы — от калорий, как на сервере и в «Еде» (25% белки, 28% жиры, остальное углеводы) */
+const macroNorm = (n: { kcal: number; protein: number; fat: number; carbs: number }): Record<string, number> => {
+  const p = n.protein || Math.round(n.kcal * 0.25 / 4), f = n.fat || Math.round(n.kcal * 0.28 / 9);
+  return { p, f, c: n.carbs || Math.max(0, Math.round((n.kcal - p * 4 - f * 9) / 4)) };
+};
 const MOCK_TASKS = ['Утренняя зарядка', 'Позвонить маме', 'Прочитать 20 страниц'];
 
 /** кольцо БЖУ: круг из трёх третей — белки, жиры, углеводы; каждая треть заполняется к своей норме */
