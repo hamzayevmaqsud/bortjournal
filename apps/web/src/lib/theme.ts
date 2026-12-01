@@ -4,7 +4,7 @@
  */
 export type Theme = 'system' | 'light' | 'dark';
 const KEY = 'bj-theme';
-const BG = { light: '#EEF1F5', dark: '#0B1220' };
+const BG = { light: '#EFE3CE', dark: '#1B1915' };
 
 export function savedTheme(): Theme {
   try { const t = localStorage.getItem(KEY); return t === 'light' || t === 'dark' ? t : 'system'; } catch { return 'system'; }

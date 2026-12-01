@@ -7,7 +7,7 @@
 /** swatch — день, night — ночь (фон, синий, акцент); dusk — тема задумана тёмной: днём она светлая, лучше смотрится ночью */
 export interface LookTheme { id: string; name: string; level: number; hint: string; swatch: [string, string, string]; night: [string, string, string]; dusk?: boolean }
 export const LOOK_THEMES: LookTheme[] = [
-  { id: 'lumi', name: 'Маяк', level: 1, hint: 'свет маяка над ночным морем', swatch: ['#EEF1F5', '#172A4A', '#C24E16'], night: ['#0B1220', '#173A64', '#FF8A3D'] },
+  { id: 'lumi', name: 'Маяк', level: 1, hint: 'тёплая бумага и терракота', swatch: ['#EFE3CE', '#2F3B4F', '#B9501F'], night: ['#1B1915', '#2C3546', '#E5733C'] },
   { id: 'sea', name: 'Море', level: 2, hint: 'бирюза и глубокий синий', swatch: ['#E3EEF0', '#1F3F57', '#127A8A'], night: ['#10191D', '#1A2E3B', '#3FB6C4'] },
   { id: 'garden', name: 'Сад', level: 3, hint: 'шалфей и мягкая зелень', swatch: ['#E8EDDD', '#2F4A35', '#4F7D3A'], night: ['#141A13', '#24331F', '#8BBF6A'] },
   { id: 'sunset', name: 'Закат', level: 4, hint: 'персик, коралл и золото', swatch: ['#F6E3DA', '#4A2E3B', '#D2553F'], night: ['#1E1517', '#3A2430', '#F08A6E'] },

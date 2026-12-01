@@ -103,6 +103,3 @@
 :root[data-look="baku"] .c-steps.s-mustard{--bg-c:color-mix(in srgb,var(--mustard) 16%,var(--card));--fg:var(--text);--fg-2:var(--text-2);--track-c:var(--track);
   --btn:color-mix(in srgb,var(--mustard) 22%,var(--card));--btn-line:transparent;--btn-fg:var(--text);--bar:var(--steps)}
 :root[data-look="baku"] .c-steps.s-mustard .ringbox .fg{stroke:var(--steps)}
-/* «Маяк» ночью: мягкая подложка «Еды» — на приподнятом море, а не оранжевое в синем (буреет) */
-:root:not([data-look])[data-theme="dark"]{--food-soft:color-mix(in srgb,var(--food) 12%,var(--orange-soft))}
-@media (prefers-color-scheme:dark){:root:not([data-look]):not([data-theme="light"]){--food-soft:color-mix(in srgb,var(--food) 12%,var(--orange-soft))}}

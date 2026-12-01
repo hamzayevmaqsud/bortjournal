@@ -6,8 +6,8 @@
 .ws-day:hover:not(:disabled):not(.on){background:color-mix(in srgb,var(--text) 6%,transparent)}
 .ws-day.today:not(.on){box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--orange) 55%,transparent)}
 .ws-day.today:not(.on) span,.ws-day.today:not(.on) b{color:var(--orange-ink)}
-.ws-day.on{background:var(--navy);color:color-mix(in srgb,var(--on-navy) 75%,transparent)}
-.ws-day.on b{color:var(--on-navy)}
+.ws-day.on{background:var(--navy);color:rgba(251,244,230,.75)}
+.ws-day.on b{color:#FBF4E6}
 .ws-day:disabled{opacity:.35;cursor:default}
 .ws-arrow{width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--text-2);cursor:pointer;transition:background .2s}
 .ws-arrow .ic{width:16px;height:16px}
@@ -218,12 +218,12 @@
 .eye-btn{display:grid;place-items:center;width:36px;height:36px;padding:0;color:var(--text-2)}
 .eye-btn .ic{width:18px;height:18px}
 
-/* серия — ярко-оранжевая в обеих темах, со свечением маяка: главный повод вернуться завтра */
-.today2 .statgroup .hot,:root[data-theme="dark"] .today2 .statgroup .hot{background:linear-gradient(135deg,#EC671E 0%,#C7420C 100%);color:#FFF8F0;box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 10px 26px -10px rgba(236,103,30,.65)}
+/* серия — ярко-оранжевая в обеих темах: главный повод вернуться завтра */
+.today2 .statgroup .hot,:root[data-theme="dark"] .today2 .statgroup .hot{background:linear-gradient(135deg,#F0843F 0%,#D9541C 100%);color:#FFF8F0;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
 .today2 .statgroup .hot :is(i,span,b small),:root[data-theme="dark"] .today2 .statgroup .hot :is(i,span,b small){color:#FFF8F0}
-.today2 .statgroup .hot:hover,:root[data-theme="dark"] .today2 .statgroup .hot:hover{background:linear-gradient(135deg,#F27430 0%,#D24A12 100%);filter:none}
+.today2 .statgroup .hot:hover,:root[data-theme="dark"] .today2 .statgroup .hot:hover{background:linear-gradient(135deg,#F48F4B 0%,#E05E24 100%);filter:none}
 @media (prefers-color-scheme:dark){
-  :root:not([data-theme="light"]) .today2 .statgroup .hot{background:linear-gradient(135deg,#EC671E 0%,#C7420C 100%);color:#FFF8F0}
+  :root:not([data-theme="light"]) .today2 .statgroup .hot{background:linear-gradient(135deg,#F0843F 0%,#D9541C 100%);color:#FFF8F0}
   :root:not([data-theme="light"]) .today2 .statgroup .hot :is(i,span,b small){color:#FFF8F0}
 }
 
