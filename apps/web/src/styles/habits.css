@@ -9,7 +9,6 @@
 /* 900–1100 px: во всю ширину после задач */
 @media (min-width:900px) and (max-width:1100px){ .wide-page .c-habits{order:10;--span:12} }
 
-.hb-edit{align-self:center;padding:8px 4px;min-height:36px}
 
 .hb-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .hb-row{--c:var(--orange);display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 4px;transition:background .2s}
@@ -66,15 +65,6 @@ button.hb-title:focus-visible{outline:2px solid var(--orange);outline-offset:2px
 .hb-off small{font-size:inherit}
 
 /* правка: название, выше/ниже, в архив */
-.hb-list.editing .hb-row{gap:6px}
-.hb-name{flex:1;min-width:0;padding:10px 12px;font-size:15px}
-.hb-tool{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--text-2);transition:background .2s,color .2s}
-.hb-tool .ic{width:18px;height:18px}
-.hb-tool.up .ic{transform:rotate(-90deg)}
-.hb-tool.down .ic{transform:rotate(90deg)}
-.hb-tool:hover:not([disabled]){background:var(--track);color:var(--text)}
-.hb-tool.del:hover{color:var(--bad);background:var(--bad-soft)}
-.hb-tool[disabled]{opacity:.3;cursor:default}
 
 .hb-add .primary{white-space:nowrap}
 
@@ -95,6 +85,5 @@ button.hb-title:focus-visible{outline:2px solid var(--orange);outline-offset:2px
 }
 
 @media (prefers-reduced-motion: reduce){
-  .hb-check,.hb-check::before,.hb-check svg,.hb-dots i,.hb-row,.hb-tool{transition:none}
-  .hb-check[aria-pressed="true"]::before,.hb-skel i{animation:none}
+  .hb-check,.hb-check::before,.hb-check svg,.hb-dots i,.hb-row,  .hb-check[aria-pressed="true"]::before,.hb-skel i{animation:none}
 }

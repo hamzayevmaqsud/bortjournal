@@ -152,7 +152,6 @@
 .c-habits.hb-paper{padding:0;background:none;box-shadow:none;border-radius:0;animation:none;overflow:visible;gap:4px}
 .hb-paper .card-head{min-height:0;margin:0 0 4px;padding-bottom:7px;border-bottom:1.5px solid color-mix(in srgb,var(--text) 75%,transparent)}
 .hb-paper .card-head h2{font-size:var(--fs-sm);letter-spacing:.14em;color:var(--text)}
-.hb-paper .hb-edit{min-height:0;padding:0 2px}
 
 /* 900–1199 px: задачи и средняя колонка рядом, заметки — полосой внизу */
 @media (max-width:1199px){
@@ -362,3 +361,6 @@
   .sticky,.np-series summary .ic,.cr-tile,.sw{transition:none}
   .sticky-board .sticky:hover{transform:rotate(var(--rot,0deg))}
 }
+/* время привычки в форме: поле и «Убрать» в одну строку */
+.hf-time{display:flex;align-items:center;gap:10px}
+.hf-time .in{flex:1;min-width:0}

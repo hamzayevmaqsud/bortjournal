@@ -61,10 +61,10 @@ async function squareJpeg(file: File) {
   return c.toDataURL('image/jpeg', 0.85);
 }
 
-/** привычка: название, описание, начало, дни недели, длительность, цвет, значок из набора или своё фото */
+/** привычка: название, описание, начало, время (по желанию), дни недели, длительность, цвет, значок из набора или своё фото */
 export function HabitForm({ habit, today, onDone }: { habit?: Habit; today: string; onDone: () => void }) {
   const toast = useToast(), file = useRef<HTMLInputElement>(null);
-  const [v, setV] = useState({ title: habit?.title ?? '', note: habit?.note ?? '', startOn: habit?.startOn ?? '', minutes: habit?.minutes ? String(habit.minutes) : '', color: habit?.color ?? 'gym', icon: habit?.icon ?? 'ic:drop' });
+  const [v, setV] = useState({ title: habit?.title ?? '', note: habit?.note ?? '', startOn: habit?.startOn ?? '', minutes: habit?.minutes ? String(habit.minutes) : '', time: habit?.time?.slice(0, 5) ?? '', color: habit?.color ?? 'gym', icon: habit?.icon ?? 'ic:drop' });
   const [days, setDays] = useState<number[]>(habit?.days?.length ? habit.days : [0, 1, 2, 3, 4, 5, 6]);
   // фото: data:URL нового (уйдёт после сохранения), null — убрать, undefined — не трогали
   const [photo, setPhoto] = useState<string | null | undefined>(undefined);
@@ -72,7 +72,7 @@ export function HabitForm({ habit, today, onDone }: { habit?: Habit; today: stri
   const shown = photo === undefined ? habit?.photo ?? null : photo;
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV(x => ({ ...x, [k]: e.target.value }));
   const pick = async (f: File | undefined) => { if (!f) return; try { setPhoto(await squareJpeg(f)); } catch { toast('Это фото не открылось — попробуй другое', { err: true }); } };
-  const body = { title: v.title, note: v.note, startOn: v.startOn || null, minutes: v.minutes ? Number(v.minutes) : null, color: v.color, icon: v.icon, days };
+  const body = { title: v.title, note: v.note, startOn: v.startOn || null, minutes: v.minutes ? Number(v.minutes) : null, time: v.time || null, color: v.color, icon: v.icon, days };
   const save = () => run(async () => {
     const h = habit ? await api<Habit>(`/api/habits/${habit.id}`, { method: 'PUT', body }) : await api<Habit>('/api/habits', { method: 'POST', body });
     if (photo) await api(`/api/habits/${h.id}/photo`, { method: 'POST', body: { image: photo.split(',')[1] } });
@@ -101,7 +101,8 @@ export function HabitForm({ habit, today, onDone }: { habit?: Habit; today: stri
     </div>
     <div className="grid2">
       <label className="fld"><span>Начать с <small>по желанию</small></span><input className="in" type="date" min={habit ? undefined : today} value={v.startOn} onChange={set('startOn')} /></label>
-      <span />
+      <label className="fld"><span>Время <small>по желанию</small></span><span className="hf-time"><input className="in" type="time" value={v.time} onChange={set('time')} aria-label="Время привычки" />
+        {v.time && <button type="button" className="link-btn" onClick={() => setV(x => ({ ...x, time: '' }))} aria-label="Без времени">Убрать</button>}</span></label>
     </div>
     <MinutesField value={v.minutes} onChange={m => setV(x => ({ ...x, minutes: m }))} />
     <div className="fld"><span>Цвет</span><div className="sw-row" role="radiogroup" aria-label="Цвет привычки">{HABIT_COLORS.map(([k, n]) => <button type="button" key={k} role="radio" aria-checked={v.color === k} aria-label={n} title={n}
@@ -116,7 +117,7 @@ export function HabitForm({ habit, today, onDone }: { habit?: Habit; today: stri
       <input ref={file} type="file" accept="image/*" hidden onChange={e => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
       {shown && <button type="button" className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => setPhoto(null)}>Убрать фото</button>}
     </div>
-    <div className="hf-preview" aria-hidden="true"><HabitMark h={{ title: v.title || '?', color: v.color, icon: v.icon, photo: shown }} size={36} /><span><b>{v.title || 'Новая привычка'}</b><small>{[v.minutes && `${v.minutes} мин`, all ? 'каждый день' : wk ? 'по будням' : WD.filter(([d]) => days.includes(d)).map(([, n]) => n).join(', ')].filter(Boolean).join(' · ')}</small></span></div>
+    <div className="hf-preview" aria-hidden="true"><HabitMark h={{ title: v.title || '?', color: v.color, icon: v.icon, photo: shown }} size={36} /><span><b>{v.title || 'Новая привычка'}</b><small>{[v.time, v.minutes && `${v.minutes} мин`, all ? 'каждый день' : wk ? 'по будням' : WD.filter(([d]) => days.includes(d)).map(([, n]) => n).join(', ')].filter(Boolean).join(' · ')}</small></span></div>
     <div className="row-btns">
       {habit && <button type="button" className="danger" disabled={busy} onClick={() => run(() => api(`/api/habits/${habit.id}/archive`, { method: 'POST' }), `«${habit.title}» — в архиве`)}>В архив</button>}
       <button className="primary" disabled={busy || !days.length}>{habit ? 'Сохранить' : 'Создать привычку'}</button>
