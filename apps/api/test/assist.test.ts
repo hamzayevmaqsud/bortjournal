@@ -1,6 +1,8 @@
 /**
  * Помощник ввода POST /api/assist: несколько записей из одной фразы, проверка ответа ИИ (мусор и чужое отбрасываются),
  * привычка и категория — свои, согласие и лимит, проверка поля (review) без окна согласия, без ключа ИИ — локальный разбор.
+ * ИИ в проверке поля — только по явной кнопке (explicit); еда от ИИ без Pro — по справочнику; плитки «записать как» — без ИИ;
+ * доля помощника в общем дневном потолке и запас под фото еды.
  * ИИ — локальный сервер с заранее заданным ответом.
  */
 import http from 'node:http';
@@ -29,6 +31,8 @@ beforeAll(async () => {
   conn = await freshDb();
   const [u] = await conn.db.insert(s.users).values({ username: 'assist', passwordHash: await hashPassword('secret12'), tzOffset: TZ }).returning();
   userId = u!.id; await grantFree(conn.db, userId);
+  // Pro: оценка еды ИИ открыта (без Pro — проверяется ниже)
+  await conn.db.insert(s.entitlements).values({ userId, module: 'pro', source: 'web', expiresAt: new Date(Date.now() + 30 * 864e5) });
   await conn.db.insert(s.profiles).values({ userId, heightCm: 180, settings: {} });
   app = await buildApp({ db: conn.db, serveWeb: false });
   cookie = String((await app.inject({ method: 'POST', url: '/api/auth/login', headers: H, payload: { username: 'assist', password: 'secret12' } })).headers['set-cookie']).split(';')[0]!;
@@ -105,9 +109,33 @@ describe('/api/assist', () => {
   });
   it('review: поправка названия и «это скорее заметка» приходят предложениями', async () => {
     reply = { heard: 'купить хлеп', actions: [{ type: 'task', title: 'Купить хлеб' }] };
-    expect((await assist({ mode: 'review', context: 'task', text: 'купить хлеп' })).json().suggestions).toEqual([{ kind: 'title', title: 'Купить хлеб' }]);
+    expect((await assist({ mode: 'review', context: 'task', text: 'купить хлеп', explicit: true })).json().suggestions).toEqual([{ kind: 'title', title: 'Купить хлеб' }]);
     reply = { heard: 'x', actions: [{ type: 'note', text: 'Идея: виджет для воды' }] };
-    expect((await assist({ mode: 'review', context: 'task', text: 'идея виджет для воды' })).json().suggestions).toEqual([{ kind: 'as', action: { type: 'note', text: 'Идея: виджет для воды' } }]);
+    expect((await assist({ mode: 'review', context: 'task', text: 'идея виджет для воды', explicit: true })).json().suggestions).toEqual([{ kind: 'as', action: { type: 'note', text: 'Идея: виджет для воды' } }]);
+  });
+  it('фоновая проверка поля (без explicit) ИИ не зовёт и лимит не тратит', async () => {
+    const before = calls, used = (await req('GET', '/api/ai/quota')).json().kinds.assist.used;
+    const r = (await assist({ mode: 'review', context: 'task', text: 'каждый день здороваться с вахтером' })).json();
+    expect(r).toMatchObject({ via: 'local', actions: [], suggestions: [{ kind: 'repeat', title: 'Здороваться с вахтером' }] });
+    expect(calls).toBe(before);
+    expect((await req('GET', '/api/ai/quota')).json().kinds.assist.used).toBe(used);
+  });
+  it('плитка «записать как» — без ИИ: еда по справочнику, вода, трата', async () => {
+    const before = calls;
+    const meal = (await assist({ text: 'гречка 200 г и компот', as: 'meal', day: today })).json();
+    expect(meal.via).toBe('local');
+    expect(meal.actions[0]).toMatchObject({ type: 'meal', day: today, items: [{ name: 'Гречка варёная', grams: 200, kcal: 220 }, { name: 'Компот', kcal: 0, unknown: true }] });
+    expect((await assist({ text: 'пол-литра', as: 'drink' })).json().actions).toEqual([{ type: 'drink', day: today, time: null, drink: 'water', ml: 500 }]);
+    expect((await assist({ text: '350 такси', as: 'expense' })).json().actions[0]).toMatchObject({ type: 'expense', amount: 350, category: 'transport' });
+    expect(calls).toBe(before);
+  });
+  it('без Pro еда от ИИ пересчитывается по справочнику (оценка ИИ — «Фото и описание еды»)', async () => {
+    await conn.db.update(s.entitlements).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(s.entitlements.userId, userId));
+    reply = { heard: 'на обед гречка', actions: [{ type: 'meal', slot: 'lunch', items: [{ name: 'Гречка варёная', grams: 250, kcal: 999, protein: 9, fat: 9, carbs: 9 }, { name: 'Соус неведомый', grams: 30, kcal: 90, protein: 0, fat: 9, carbs: 2 }] }, { type: 'steps', steps: 5000 }] };
+    const b = (await assist({ text: 'на обед гречка', day: today })).json();
+    expect(b.actions[0].items).toEqual([expect.objectContaining({ name: 'Гречка варёная', grams: 250, kcal: 275 }), { name: 'Соус неведомый', grams: 30, kcal: 0, protein: 0, fat: 0, carbs: 0, unknown: true }]);
+    expect(b.actions[1]).toMatchObject({ type: 'steps', steps: 5000 });
+    await conn.db.update(s.entitlements).set({ expiresAt: new Date(Date.now() + 30 * 864e5) }).where(eq(s.entitlements.userId, userId));
   });
   it('ИИ упал — текст разбирается локально, голос — ошибка; пустой ответ ИИ — тоже локально', async () => {
     status = 400;
@@ -125,7 +153,22 @@ describe('/api/assist', () => {
     const r = await assist({ mode: 'review', context: 'task', text: 'каждый день здороваться с вахтером' });
     expect(r.statusCode).toBe(200); expect(r.json()).toMatchObject({ via: 'local', suggestions: [{ kind: 'repeat' }] });
     expect(calls).toBe(before);
-    expect((await req('GET', '/api/ai/quota')).json().kinds.assist).toMatchObject({ limit: 80, left: 0 });
+    expect((await req('GET', '/api/ai/quota')).json().kinds.assist).toMatchObject({ limit: 60, left: 0 });
+  });
+  it('общий потолок: помощник — не больше 30%, запас 25% под фото еды', async () => {
+    await conn.db.update(s.aiUsage).set({ count: 0 }).where(eq(s.aiUsage.userId, userId));
+    process.env.AI_DAILY_CAP = '20'; // помощнику — 6, всем кроме еды — 15
+    const [o] = await conn.db.insert(s.users).values({ username: 'other-ai', passwordHash: 'x', tzOffset: TZ }).returning();
+    await conn.db.insert(s.aiUsage).values({ userId: o!.id, day: today, kind: 'assist', count: 6 });
+    reply = { heard: 'x', actions: [{ type: 'steps', steps: 100 }] };
+    expect((await assist({ text: 'выпил воды' })).statusCode).toBe(429); // доля помощника выбрана другими
+    await conn.db.update(s.aiUsage).set({ kind: 'questions', count: 15 }).where(eq(s.aiUsage.userId, o!.id));
+    expect((await assist({ text: 'выпил воды' })).statusCode).toBe(429); // всё, кроме еды, выбрано — остаток только для фото еды
+    const { takeAi } = await import('../src/core/ai-quota.js');
+    await expect(takeAi(conn.db, userId, 'food')).resolves.toMatchObject({ left: expect.any(Number) });
+    delete process.env.AI_DAILY_CAP;
+    await conn.db.delete(s.aiUsage).where(eq(s.aiUsage.userId, o!.id));
+    await conn.db.update(s.aiUsage).set({ count: 80 }).where(eq(s.aiUsage.userId, userId));
   });
   it('без ключа ИИ: голос — понятная ошибка, текст — локально', async () => {
     delete process.env.GEMINI_API_KEY;
@@ -133,6 +176,16 @@ describe('/api/assist', () => {
     expect(v.statusCode).toBe(503); expect(v.json().error).toMatch(/нет ключа ИИ/);
     expect((await assist({ text: 'идея: виджет' })).json()).toMatchObject({ via: 'local', actions: [{ type: 'note', text: 'идея: виджет' }] });
     expect((await assist({ text: 'в 18 зал' })).json().actions[0]).toMatchObject({ type: 'task', title: 'Зал', time: '18:00' });
+    // фраза из разбора: несколько записей без ИИ, категория — своя
+    const many = (await assist({ text: 'выпил 2 стакана воды, прошёл 8 тысяч шагов и потратил 450 на такси', day: today })).json();
+    expect(many.actions).toEqual([{ type: 'drink', day: today, time: null, drink: 'water', ml: 500 }, { type: 'steps', day: today, steps: 8000 },
+      { type: 'expense', day: today, kind: 'out', amount: 450, category: 'transport', categoryName: 'Транспорт', note: 'Такси' }]);
+    expect((await assist({ text: 'отметь медитацию и на обед курица с рисом' })).json().actions.map((a: any) => a.type)).toEqual(['habitCheck', 'meal']);
+    // не узнали — unsure: клиент предложит плитки
+    expect((await assist({ text: 'Ромео и Джульетта' })).json()).toMatchObject({ via: 'local', unsure: true });
+    expect((await req('GET', '/api/ai/status')).json()).toEqual({ enabled: false });
+    expect((await req('GET', '/api/me')).json().ai).toBe(false);
     process.env.GEMINI_API_KEY = 'test-key';
+    expect((await req('GET', '/api/ai/status')).json()).toEqual({ enabled: true });
   });
 });

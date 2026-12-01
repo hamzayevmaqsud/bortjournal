@@ -4,20 +4,27 @@
  * - command (по умолчанию) — «Скажи — Lumi запишет»: в одной фразе может быть несколько записей (еда с КБЖУ, вода, шаги, вес,
  *   привычка, трата, важная дата, заметка, учёба, задача с повтором или подзадачами). Клиент показывает карточку, человек
  *   правит и подтверждает, записи уходят в обычные маршруты модулей.
- * - review — проверка набранного в поле (context): опечатки, «когда», повтор, список, «это скорее заметка». Без согласия,
- *   лимита или ключа ИИ — тихо только локальные проверки (окно согласия на каждую задачу не всплывает).
+ * - review — проверка набранного в поле (context): опечатки, «когда», повтор, список, «это скорее заметка».
+ *   ИИ зовётся только по явной кнопке «✨ Проверить» (explicit: true); фоновая проверка (пока печатаешь, после добавления
+ *   задачи) — всегда локальная и бесплатная. Без согласия, лимита или ключа ИИ — тоже тихо только локальные проверки.
  * - dictate — только распознать речь в текст для поля.
  * Ответ ИИ проверяется здесь: виды, границы чисел, даты, привычка и категория — только свои.
- * Без ключа ИИ голос не разобрать (понятная ошибка), а текст разбирается локально: список, повтор и «когда» — задачей, остальное — заметкой.
+ * Без ключа ИИ голос не разобрать (понятная ошибка), а текст разбирается локально (localParse в packages/core/src/assist-local.ts):
+ * вода, шаги, вес, траты, еда по справочнику, привычки, учёба, задачи — по частям фразы; ничего не узнали — unsure, клиент
+ * предлагает плитки «Еда / Вода / Задача / Заметка», а выбранную плитку присылает как as — разбор этим видом, без ИИ.
+ * Тариф: оценка еды ИИ — это «Фото и описание еды» (Pro, раздел food). Без него еда из ответа ИИ пересчитывается по справочнику.
+ * Записи платных разделов (трата, учёба, повтор) помощник предлагает всем, а карточка у бесплатного показывает их с «PRO»
+ * и ссылкой на подписку — подтверждение не упирается в 402.
  */
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { addDays, ASSIST_CONTEXTS, DRINKS, fuzzyFind, isDay, localActions, localNow, parseDay, REPEAT_KINDS, suggestFromActions, suggestLocal,
-  type AssistAction, type AssistContext, type MealSlot, type RepeatRule } from '@bortjournal/core';
+import { addDays, ASSIST_CONTEXTS, DRINKS, fuzzyFind, hasFeature, isDay, LOCAL_AS, localNow, localParse, parseDay, REPEAT_KINDS, suggestFromActions, suggestLocal,
+  type AssistAction, type AssistContext, type LocalAs, type MealItem, type MealSlot, type RepeatRule } from '@bortjournal/core';
 import type { DB, Tx } from '../db/index.js';
 import { MODULES_LIST } from '../modules/index.js';
 import { ConsentError, takeAi } from './ai-quota.js';
 import { requireUser } from './auth.js';
+import { subscription } from './billing.js';
 import { AI, aiEnabled, gemini } from './gemini.js';
 import { bad, HttpError, uid } from './http.js';
 import type { AssistHints } from './module.js';
@@ -139,6 +146,11 @@ export function cleanAction(a: any, now: AssistNow, hints: AssistHints): AssistA
   return null;
 }
 
+/** позиции еды от ИИ → КБЖУ по справочнику (название и вес — от ИИ); не нашлось — «оценить вручную» */
+export function byReference(items: MealItem[], food: (text: string) => MealItem[]): MealItem[] {
+  return items.map(it => { const [r] = food(`${it.name}${it.grams ? ` ${Math.round(it.grams)} г` : ''}`); return r && !r.unknown ? r : { name: it.name, grams: it.grams, kcal: 0, protein: 0, fat: 0, carbs: 0, unknown: true }; });
+}
+
 /* ---------- маршрут ---------- */
 const MODES = ['command', 'review', 'dictate'] as const;
 type Mode = (typeof MODES)[number];
@@ -161,17 +173,22 @@ export async function assistRoutes(app: FastifyInstance, { db }: { db: DB }) {
     const [u] = await db.select({ tz: users.tzOffset }).from(users).where(eq(users.id, userId));
     const ln = localNow(u?.tz ?? 0), target = isDay(b.day) && b.day >= addDays(ln.day, -30) && b.day <= addDays(ln.day, 1) ? b.day : ln.day;
     const now: AssistNow = { day: ln.day, hm: ln.hm, target };
-    const local = (message?: string, reason?: 'consent' | 'limit') => {
-      const actions = mode === 'dictate' ? [] : localActions(text, now.day);
-      return { heard: text.trim(), actions, suggestions: mode === 'review' ? suggestLocal(text, now.day, context) : [], via: 'local' as const, ...(message ? { message } : {}), ...(reason ? { reason } : {}) };
+    const as: LocalAs | null = LOCAL_AS.includes(b.as as LocalAs) ? b.as as LocalAs : null;
+    let cached: AssistHints | null = null;
+    const hintsNow = async () => cached ??= await hintsOf(db, userId);
+    const local = async (message?: string, reason?: 'consent' | 'limit') => {
+      const r = mode === 'command' ? localParse(text, now.day, { ...await hintsNow(), target: now.target }, as ?? undefined) : { actions: [], unsure: false };
+      return { heard: text.trim(), actions: r.actions, ...(r.unsure ? { unsure: true } : {}), suggestions: mode === 'review' ? suggestLocal(text, now.day, context) : [], via: 'local' as const, ...(message ? { message } : {}), ...(reason ? { reason } : {}) };
     };
 
+    // выбранная плитка («записать как еду») и фоновая проверка поля — всегда без ИИ: бесплатно и мгновенно
+    if (!audio && (as || (mode === 'review' && b.explicit !== true))) return local();
     // без ключа ИИ: голос не разобрать, текст — своими силами
     if (!aiEnabled()) {
       if (audio) throw new HttpError(503, 'Распознавание голоса не настроено: на сервере нет ключа ИИ. Напиши текстом.');
       return local(mode === 'review' ? undefined : 'ИИ не подключён — разобрал без него.');
     }
-    // проверка набранного — фоновая: без согласия и сверх лимита не мешаем, только локально
+    // проверка по кнопке и команда: без согласия и сверх лимита проверка поля не мешает — только локально
     try { await takeAi(db, userId, 'assist'); }
     catch (e) { if (mode === 'review' && (e instanceof ConsentError || (e instanceof HttpError && e.status === 429))) return local(e.message, e instanceof ConsentError ? 'consent' : 'limit'); throw e; }
 
@@ -181,7 +198,7 @@ export async function assistRoutes(app: FastifyInstance, { db }: { db: DB }) {
       const heard = str(out?.heard, 4000); if (!heard) throw bad('Ничего не расслышал. Попробуй ещё раз.');
       return { heard };
     }
-    const hints = await hintsOf(db, userId);
+    const hints = await hintsNow();
     const parts: unknown[] = [{ text: promptOf(mode, context, now, hints, { text, audio: !!audio }) }];
     if (audio) parts.unshift({ inline_data: { mime_type: audio.mime, data: audio.data } });
     let out: any;
@@ -190,9 +207,12 @@ export async function assistRoutes(app: FastifyInstance, { db }: { db: DB }) {
     catch (e) { if (audio || !(e instanceof HttpError)) throw e; return local(`${e.message} Разобрал без ИИ.`); }
     const heard = str(out?.heard, 4000) || text.trim();
     if (!heard) throw bad('Ничего не расслышал. Попробуй ещё раз.');
-    const actions = (Array.isArray(out?.actions) ? out.actions : []).slice(0, 12).map((x: unknown) => cleanAction(x, now, hints)).filter((x: AssistAction | null): x is AssistAction => !!x);
-    // ИИ ничего не понял — не теряем фразу: локальный разбор (список, повтор, заметка)
-    const final = actions.length ? actions : localActions(heard, now.day);
-    return { heard, actions: final, suggestions: mode === 'review' ? suggestFromActions(text, context, final) : [], via: 'ai' as const };
+    let actions: AssistAction[] = (Array.isArray(out?.actions) ? out.actions : []).slice(0, 12).map((x: unknown) => cleanAction(x, now, hints)).filter((x: AssistAction | null): x is AssistAction => !!x);
+    // оценка еды ИИ — Pro («Фото и описание еды»): без него те же позиции и граммы, но КБЖУ — по справочнику
+    if (actions.some(a => a.type === 'meal') && hints.food && !hasFeature(await subscription(db, userId), 'food')) actions = actions.map(a => a.type === 'meal' ? { ...a, items: byReference(a.items, hints.food!) } : a);
+    // ИИ ничего не понял — не теряем фразу: локальный разбор
+    const parsed = actions.length ? null : localParse(heard, now.day, { ...hints, target: now.target });
+    const final = parsed?.actions ?? actions;
+    return { heard, actions: final, ...(parsed?.unsure ? { unsure: true } : {}), suggestions: mode === 'review' ? suggestFromActions(text, context, final) : [], via: 'ai' as const };
   });
 }

@@ -13,6 +13,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { localNow } from '@bortjournal/core';
 import type { DB, Tx } from '../db/index.js';
 import { startTrial, subscription } from './billing.js';
+import { aiEnabled } from './gemini.js';
 import { modulesOf } from './entitlements.js';
 import { isAdmin } from './admin.js';
 import { clientIp, sweepEvery } from './client-ip.js';
@@ -285,7 +286,9 @@ export async function authRoutes(app: FastifyInstance, { db }: { db: DB }) {
     // заход за местный день — для админки; повторный за тот же день ничего не меняет
     await db.insert(userVisits).values({ userId: req.userId, day: localNow(u!.tzOffset).day }).onConflictDoNothing();
     const [p] = await db.select().from(profiles).where(eq(profiles.userId, req.userId));
-    return { username: u!.username, tzOffset: u!.tzOffset, admin: isAdmin(u), demo: !!u!.demoUntil, demoUntil: u!.demoUntil?.toISOString() ?? null, modules: await modulesOf(db, req.userId), subscription: await subscription(db, req.userId), profile: p ?? null };
+    return { username: u!.username, tzOffset: u!.tzOffset, admin: isAdmin(u), demo: !!u!.demoUntil, demoUntil: u!.demoUntil?.toISOString() ?? null, modules: await modulesOf(db, req.userId), subscription: await subscription(db, req.userId), profile: p ?? null,
+      // ai — есть ли ключ ИИ на сервере (микрофоны, «✨ Проверить», фото еды)
+      ai: aiEnabled() };
   });
 
   // часовой пояс с устройства (минуты к UTC): по нему считаются «сегодня», «сейчас» и напоминания
