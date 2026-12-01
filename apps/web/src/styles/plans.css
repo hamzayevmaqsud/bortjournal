@@ -1,0 +1,252 @@
+/* «Планы» как газета: шапка с двойной линейкой, колонки с тонкими разделителями, стикеры заметок, важные даты,
+   календарь недели по часам и формы «Создать». Цвета — токены темы; бумага стикеров — своя, читается в обеих темах */
+
+/* ---------- шапка ---------- */
+.app.wide .plans-page.np{display:flex;flex-direction:column;align-items:stretch;gap:14px}
+.np-mast{flex-wrap:wrap;gap:10px 12px;padding-bottom:12px;border-bottom:3px double var(--line-2)}
+.np-mast .daytitle span{font-size:var(--fs-sm);color:var(--text-2);letter-spacing:.02em}
+.np-mast .daytitle b{font-size:30px}
+.np-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.np-view button{display:inline-flex;align-items:center;gap:6px}
+.np-view .ic{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2}
+.np-goals{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line-2);color:var(--text-2);font:700 13px var(--sans);transition:border-color .2s,color .2s}
+.np-goals:hover{border-color:var(--orange);color:var(--text)}
+.np-goals .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2}
+
+/* «Создать»: чёткая кнопка; при входе на страницу — короткое свечение */
+.np-create{position:relative;display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 18px 0 14px;border-radius:999px;background:var(--fill-orange);color:#fff;font:700 14.5px var(--display);letter-spacing:.01em;
+  box-shadow:0 1px 0 rgba(0,0,0,.08),0 6px 14px -6px color-mix(in srgb,var(--fill-orange) 70%,transparent);transition:transform .2s var(--spring),filter .2s}
+.np-create .ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+.np-create:hover{filter:brightness(1.07)}
+.np-create:active{transform:scale(.95)}
+.np-create:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+.np-create.glow{animation:np-glow 1.3s var(--ease) 2}
+@keyframes np-glow{
+  0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--orange) 55%,transparent),0 0 0 0 transparent;transform:scale(1)}
+  35%{transform:scale(1.04)}
+  100%{box-shadow:0 0 0 14px transparent,0 0 22px 2px transparent;transform:scale(1)}
+}
+
+.np-flash{display:flex;align-items:center;gap:10px;margin:0;padding:9px 14px;border-radius:var(--r1);background:color-mix(in srgb,var(--quiz) 16%,var(--card));border-left:3px solid var(--quiz);font-weight:600;font-size:14px}
+.np-flash .ic{flex:none;width:18px;height:18px;fill:none;stroke:var(--quiz);stroke-width:2}
+.np-blank{margin:6px 2px;color:var(--text-2);font-size:14px;line-height:1.5}
+.np-quick .task-add{margin:0}
+
+/* ---------- лист газеты: колонки с тонкими разделителями ---------- */
+.np-wrap{overflow:hidden;padding:22px 26px 26px;border-radius:var(--r3);background:var(--card);box-shadow:var(--sh1)}
+.np-wrap:has(.np-cols:empty){display:none}
+/* колонки шире листа на отступ с каждой стороны: разделитель первой видимой колонки уходит за край и прячется */
+.np-cols{display:flex;margin:0 -27px}
+.np-col{flex:1 1 0;min-width:0;padding:0 26px;border-left:1px solid var(--line-2);display:flex;flex-direction:column;gap:26px}
+.np-tasks{flex-grow:1.45}
+.np-sec{min-width:0}
+.np-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 10px;padding-bottom:7px;border-bottom:1.5px solid color-mix(in srgb,var(--text) 75%,transparent)}
+.np-h h2{margin:0;font:700 var(--fs-sm)/1.2 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--text)}
+.np-h small{font-size:var(--fs-xs);color:var(--text-3);font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;gap:4px}
+.np-sec.day-panel .np-h h2{font:800 19px/1.2 var(--display);letter-spacing:-.01em;text-transform:none}
+.np-sec.drop{outline:2px dashed var(--orange);outline-offset:4px;border-radius:6px}
+.np-series summary{list-style:none;cursor:pointer}
+.np-series summary::-webkit-details-marker{display:none}
+.np-series summary .ic{width:14px;height:14px;transform:rotate(90deg);transition:transform .2s}
+.np-series[open] summary .ic{transform:rotate(-90deg)}
+.np-series summary:focus-visible{outline:2px solid var(--orange);outline-offset:3px;border-radius:4px}
+.np-more{margin-top:8px}
+.np-arch{font-size:var(--fs-xs);letter-spacing:0;text-transform:none}
+
+/* задачи на листе — строками под линейку, без карточек */
+.np .np-sec .tasks,.np .np-sec .task-wrap{gap:0}
+.np .np-sec .task{background:none;border:0;border-radius:0;padding:9px 2px;border-bottom:1px solid var(--line)}
+.np .np-sec .task.sub{padding-left:calc(2px + var(--d,1) * 26px)}
+.np .np-sec .task-wrap:last-child>.task{border-bottom:0}
+
+/* привычки внутри листа: без своей карточки, заголовок — как у колонок */
+.c-habits.hb-paper{padding:0;background:none;box-shadow:none;border-radius:0;animation:none;overflow:visible;gap:4px}
+.hb-paper .card-head{min-height:0;margin:0 0 4px;padding-bottom:7px;border-bottom:1.5px solid color-mix(in srgb,var(--text) 75%,transparent)}
+.hb-paper .card-head h2{font-size:var(--fs-sm);letter-spacing:.14em;color:var(--text)}
+.hb-paper .hb-edit{min-height:0;padding:0 2px}
+
+/* 900–1199 px: задачи и средняя колонка рядом, заметки — полосой внизу */
+@media (max-width:1199px){
+  .np-cols{flex-wrap:wrap;row-gap:26px}
+  .np-notes{flex-basis:100%}
+  .np-notes .sticky-board{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+}
+/* телефон: одна колонка */
+@media (max-width:899px){
+  .np-wrap{padding:16px 16px 20px}
+  .np-cols{flex-direction:column;margin:0;gap:26px}
+  .np-col{padding:0;border-left:0}
+  .np-mast .daytitle b{font-size:27px}
+  .np-create{order:2;height:38px;padding:0 14px 0 11px}
+  .np-mast>.help-slot{order:3}
+  .np-tools{order:4;width:100%}
+  .np-goals{padding:0 12px}
+  .np-notes .sticky-board{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+}
+@media (max-width:380px){ .np-view button{padding:8px 10px} .np-goals span{display:none} }
+
+/* ---------- важные даты ---------- */
+.dt-list{list-style:none;margin:0;padding:0}
+.dt-list li+li{border-top:1px solid var(--line)}
+.dt-row{display:flex;align-items:center;gap:12px;width:100%;padding:8px 2px;text-align:left;color:inherit;border-radius:8px}
+.dt-row:hover{background:color-mix(in srgb,var(--text) 3%,transparent)}
+.dt-row:focus-visible{outline:2px solid var(--orange);outline-offset:1px}
+.dt-row .mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.dt-row .mid b{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dt-row .mid small{font-size:var(--fs-xs);color:var(--text-3)}
+/* отрывной листок календаря */
+.dt-badge{flex:none;width:44px;display:flex;flex-direction:column;align-items:center;padding:4px 0 3px;border-radius:9px;border:1.5px solid var(--line-2);background:var(--field);line-height:1}
+.dt-badge b{font:800 18px/1.05 var(--display);font-variant-numeric:tabular-nums}
+.dt-badge small{font:700 var(--fs-xs)/1.2 var(--sans);text-transform:uppercase;letter-spacing:.04em;color:var(--text-3)}
+.dt-row.dt-soon .dt-badge{border-color:var(--orange)}
+.dt-row.dt-soon .mid small{color:var(--orange-ink)}
+.dt-row.dt-now .dt-badge{background:var(--fill-orange);border-color:var(--fill-orange);color:#fff}
+.dt-row.dt-now .dt-badge small{color:rgba(255,255,255,.85)}
+.dt-row.dt-now .mid small{color:var(--orange-ink);font-weight:700}
+
+/* ---------- стикеры ---------- */
+.sticky{--paper:#F6E7A1;--ink:#2B2924;position:relative;display:flex;flex-direction:column;gap:8px;min-height:118px;padding:20px 14px 10px;background:var(--paper);color:var(--ink);
+  border-radius:2px 2px 14px 2px;box-shadow:0 1px 1px rgba(0,0,0,.08),0 10px 18px -10px rgba(60,40,10,.45);transform:rotate(var(--rot,0deg));transition:transform .25s var(--spring),box-shadow .25s}
+.sticky::before{content:"";position:absolute;top:-9px;left:50%;width:58px;height:18px;transform:translateX(-50%) rotate(-3deg);background:rgba(255,255,255,.5);border:1px solid rgba(0,0,0,.05);box-shadow:0 1px 1px rgba(0,0,0,.04)}
+.sticky-board{display:grid;grid-template-columns:1fr;gap:18px;padding:8px 4px 4px}
+.sticky-board .sticky:nth-child(3n+1){--rot:-1.2deg}
+.sticky-board .sticky:nth-child(3n+2){--rot:.9deg}
+.sticky-board .sticky:nth-child(3n){--rot:-.4deg}
+.sticky-board .sticky:hover,.sticky-board .sticky:focus-within{transform:rotate(0) translateY(-2px);box-shadow:0 1px 1px rgba(0,0,0,.08),0 16px 24px -12px rgba(60,40,10,.5)}
+.sticky.c-pink{--paper:#F5CFCB}.sticky.c-blue{--paper:#CFE0F0}.sticky.c-green{--paper:#D5E8C6}.sticky.c-orange{--paper:#F7D3AE}
+.sticky-t{flex:1;display:-webkit-box;-webkit-line-clamp:9;-webkit-box-orient:vertical;overflow:hidden;padding:0;background:none;border:0;color:inherit;text-align:left;font:500 15px/1.45 var(--sans);white-space:pre-wrap;overflow-wrap:anywhere;cursor:pointer}
+.sticky-t:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:2px}
+.sticky-mic{width:14px;height:14px;margin-right:5px;vertical-align:-2px;fill:none;stroke:currentColor;stroke-width:2;opacity:.7}
+.sticky footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sticky footer small{font-size:var(--fs-xs);color:rgba(43,41,36,.68);font-weight:600}
+.sticky-done{flex:none;width:34px;height:34px;margin:-4px -6px -4px 0;border-radius:50%;display:grid;place-items:center;color:rgba(43,41,36,.7);border:1.5px solid rgba(43,41,36,.22);transition:background .2s,color .2s}
+.sticky-done .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.6}
+.sticky-done:hover{background:rgba(43,41,36,.1);color:var(--ink)}
+.sticky-done:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+/* тёмная тема: бумага чуть приглушена, текст по-прежнему тёмный — как стикер на тёмном столе */
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .sticky{--paper:#DCCB82}
+  :root:not([data-theme="light"]) .sticky.c-pink{--paper:#D9B0AB}:root:not([data-theme="light"]) .sticky.c-blue{--paper:#AFC5DA}
+  :root:not([data-theme="light"]) .sticky.c-green{--paper:#B6CDA5}:root:not([data-theme="light"]) .sticky.c-orange{--paper:#DDB58D}
+  :root:not([data-theme="light"]) .sticky::before{background:rgba(255,255,255,.28)} }
+:root[data-theme="dark"] .sticky{--paper:#DCCB82}
+:root[data-theme="dark"] .sticky.c-pink{--paper:#D9B0AB}:root[data-theme="dark"] .sticky.c-blue{--paper:#AFC5DA}
+:root[data-theme="dark"] .sticky.c-green{--paper:#B6CDA5}:root[data-theme="dark"] .sticky.c-orange{--paper:#DDB58D}
+:root[data-theme="dark"] .sticky::before{background:rgba(255,255,255,.28)}
+
+/* стикер в форме: пишешь прямо на бумаге */
+.sticky-edit{min-height:150px;margin-top:10px;transform:rotate(-.6deg)}
+.sticky-edit:focus-within{box-shadow:0 0 0 2px var(--orange),0 10px 18px -10px rgba(60,40,10,.45)}
+.sticky-in{width:100%;min-height:110px;padding:0;border:0;background:none;color:var(--ink);font:500 16px/1.45 var(--sans);resize:vertical;outline:none}
+.sticky-in::placeholder{color:rgba(43,41,36,.45)}
+
+/* архив заметок */
+.na-list{display:flex;flex-direction:column;gap:8px}
+.na-row{--paper:#F6E7A1;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px;border-radius:var(--r2);background:var(--field);border:1px solid var(--line);border-left:5px solid var(--paper)}
+.na-row.c-pink{--paper:#F5CFCB}.na-row.c-blue{--paper:#CFE0F0}.na-row.c-green{--paper:#D5E8C6}.na-row.c-orange{--paper:#F7D3AE}
+.na-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.na-t small{font-size:var(--fs-xs);color:var(--text-3)}
+
+/* ---------- формы «Создать» ---------- */
+.cr-menu{display:flex;flex-direction:column;gap:8px}
+.cr-tile{display:flex;align-items:center;gap:14px;width:100%;padding:14px;border-radius:var(--r2);background:var(--field);border:1.5px solid var(--line);text-align:left;color:inherit;transition:border-color .2s,transform .2s var(--spring)}
+.cr-tile:hover{border-color:var(--c)}
+.cr-tile:active{transform:scale(.98)}
+.cr-tile:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.cr-tile .mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.cr-tile .mid b{font:700 16px var(--display)}
+.cr-tile .mid small{font-size:13px;color:var(--text-2)}
+.cr-tile .chev{width:18px;height:18px;color:var(--text-3)}
+.cr-ic{flex:none;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 14%,var(--card));color:var(--c)}
+.cr-ic .ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+.wd-chips{margin-top:8px}
+.wd-chips .chip{min-width:46px;min-height:40px;text-align:center}
+.dur-chips{align-items:center}
+.dur-chips .dur-in{width:84px;padding:8px 12px;border-radius:999px}
+.grid3f{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:10px}
+.fld>span small{font-weight:500;color:var(--text-3);margin-left:4px}
+
+.sw-row{display:flex;flex-wrap:wrap;gap:10px}
+.sw{width:34px;height:34px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);transition:box-shadow .2s,transform .2s var(--spring)}
+.sw.on{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--c)}
+.sw:focus-visible{outline:2px solid var(--orange);outline-offset:4px}
+.sw-paper{--c:var(--paper);--paper:#F6E7A1}
+.sw-paper.c-pink{--paper:#F5CFCB}.sw-paper.c-blue{--paper:#CFE0F0}.sw-paper.c-green{--paper:#D5E8C6}.sw-paper.c-orange{--paper:#F7D3AE}
+.sw-paper.on{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--text-2)}
+
+.ic-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px}
+.ic-opt{height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--field);display:grid;place-items:center;color:var(--text-2);overflow:hidden;transition:border-color .2s,background .2s,color .2s}
+.ic-opt .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ic-opt:hover{border-color:var(--c)}
+.ic-opt.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--card));color:var(--c)}
+.ic-opt:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.ic-photo{border-style:dashed}
+.ic-photo img{width:100%;height:100%;object-fit:cover}
+.hf-preview{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:var(--r2);background:var(--field);border:1px solid var(--line)}
+.hf-preview>span:last-child{display:flex;flex-direction:column;gap:2px;min-width:0}
+.hf-preview b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hf-preview small{font-size:var(--fs-xs);color:var(--text-3)}
+.task-sub+.task-sub{margin-top:6px}
+
+/* ---------- календарь недели ---------- */
+.cal-bar{display:flex;align-items:center;gap:6px}
+.cal-bar b{font:800 18px var(--display);min-width:0;white-space:nowrap}
+.cal-bar .nav{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--text-2)}
+.cal-bar .nav:hover{background:var(--track)}
+.cal-bar .nav .ic{width:18px;height:18px}
+.cal-bar .btn-accent{margin-left:auto}
+.wcal{--gut:54px;display:flex;flex-direction:column;border-radius:var(--r3);background:var(--card);box-shadow:var(--sh1);overflow:hidden}
+.wcal-head,.wcal-all{display:grid;grid-template-columns:var(--gut) repeat(var(--n),minmax(0,1fr))}
+.wcal-head{border-bottom:1px solid var(--line-2)}
+.wcal-dh{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px 6px;border-left:1px solid var(--line)}
+.wcal-dh span{font:700 var(--fs-xs) var(--sans);text-transform:uppercase;letter-spacing:.08em;color:var(--text-3)}
+.wcal-dh b{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;font:700 18px var(--display);font-variant-numeric:tabular-nums}
+.wcal-dh.we span{color:var(--orange-ink)}
+.wcal-dh.today b{background:var(--fill-orange);color:#fff}
+.wcal-all{border-bottom:1.5px solid var(--line-2);max-height:150px;overflow-y:auto}
+.wcal-lbl{padding:6px 6px 0 0;text-align:right;font-size:var(--fs-xs);color:var(--text-3);line-height:1.2}
+.wcal-ad{display:flex;flex-direction:column;gap:3px;min-width:0;min-height:32px;padding:4px 3px;border-left:1px solid var(--line)}
+.wcal-chip{display:flex;align-items:center;gap:5px;width:100%;min-height:24px;padding:2px 7px;border-radius:6px;font-size:12px;font-weight:600;line-height:1.25;text-align:left;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:color-mix(in srgb,var(--study) 12%,var(--card))}
+.wcal-chip .ic{flex:none;width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2}
+.wcal-chip.wc-date{background:color-mix(in srgb,var(--quiz) 24%,var(--card))}
+/* привычки дня — строкой значков, название — в подсказке */
+.wcal-hb{display:flex;flex-wrap:wrap;gap:3px;padding-top:1px}
+.wcal-hb button{display:grid;place-items:center;width:24px;height:24px;border-radius:7px}
+.wcal-hb button:hover{box-shadow:0 0 0 1.5px var(--c)}
+.wcal-hb button:focus-visible{outline:2px solid var(--orange);outline-offset:1px}
+.wcal-hb .hb-mark{border-radius:6px}
+.wcal-chip.wc-prio{box-shadow:inset 3px 0 0 var(--bad)}
+.wcal-chip.wc-done{opacity:.55;text-decoration:line-through}
+.wcal-chip:hover{filter:brightness(.97)}
+.wcal-chip:focus-visible,.wcal-ev:focus-visible{outline:2px solid var(--orange);outline-offset:1px}
+.wcal-body{height:min(64vh,680px);overflow-y:auto;overscroll-behavior:contain}
+.wcal-grid{position:relative;display:grid;grid-template-columns:var(--gut) repeat(var(--n),minmax(0,1fr));height:calc(var(--hour) * 24);
+  background-image:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px var(--hour))}
+.wcal-hours{position:relative}
+.wcal-hours span{position:absolute;right:8px;transform:translateY(-50%);font-size:var(--fs-xs);color:var(--text-3);font-variant-numeric:tabular-nums}
+.wcal-col{position:relative;border-left:1px solid var(--line);cursor:copy}
+.wcal-col.today{background:color-mix(in srgb,var(--orange) 5%,transparent)}
+.wcal-ev{position:absolute;z-index:1;display:flex;flex-direction:column;gap:1px;padding:3px 6px;border-radius:6px;overflow:hidden;text-align:left;cursor:pointer;color:var(--text);font-size:12px;line-height:1.25;
+  background:color-mix(in srgb,var(--fill-orange) 17%,var(--card));box-shadow:inset 3px 0 0 var(--fill-orange);transition:box-shadow .2s}
+.wcal-ev b{font-weight:700;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.wcal-ev small{font-size:var(--fs-xs);color:var(--text-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.wcal-ev.short{flex-direction:row;align-items:baseline;gap:6px}
+.wcal-ev.short b{-webkit-line-clamp:1;white-space:nowrap;text-overflow:ellipsis;display:block;min-width:0}
+.wcal-ev:hover{box-shadow:inset 3px 0 0 var(--fill-orange),var(--sh2)}
+.wcal-ev.prio{box-shadow:inset 3px 0 0 var(--bad);background:color-mix(in srgb,var(--bad) 14%,var(--card))}
+.wcal-ev.done{opacity:.55}
+.wcal-ev.done b{text-decoration:line-through}
+.wcal-now{position:absolute;z-index:2;left:0;right:0;height:2px;background:var(--bad);pointer-events:none}
+.wcal-now::before{content:"";position:absolute;left:-5px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--bad)}
+@media (max-width:899px){
+  .wcal{--gut:42px}
+  .wcal-body{height:max(380px,calc(100dvh - 360px))}
+  .wcal-hours span{right:5px}
+  .wcal-chip{font-size:12px;padding:2px 5px}
+}
+
+@media (prefers-reduced-motion: reduce){
+  .np-create.glow{animation:none;outline:2px solid var(--orange);outline-offset:3px}
+  .sticky,.np-series summary .ic,.cr-tile,.sw{transition:none}
+  .sticky-board .sticky:hover{transform:rotate(var(--rot,0deg))}
+}

@@ -21,6 +21,7 @@ import type { Mark } from './components/Timeline';
 import { Food } from './screens/Food';
 import { InstallHelp, More, SettingsForm } from './screens/More';
 import { Plans } from './screens/Plans';
+import { Goals } from './screens/Goals';
 import { takeAuthResult } from './lib/oauth';
 import { Reminders } from './components/Reminders';
 import { VoiceCapture } from './components/Voice';
@@ -68,20 +69,20 @@ const TABS: Array<[string, string, string]> = [['today', 'today', 'Сегодн�
 /** ссылка из напоминания «Фото разобрано»: #food?draft=<id> */
 const GCAL_BACK: Record<string, [string, boolean]> = { connected: ['Google Календарь подключён — задачи появятся в календаре «Lumi» через пару минут', false], denied: ['Доступ к календарю не выдан', true], failed: ['Не получилось подключить календарь — попробуй ещё раз', true] };
 const draftLink = (h: string) => /^food\?draft=([0-9a-f-]{36})$/.exec(h)?.[1] ?? null;
-const ORDER = ['today', 'plans', 'food', 'study', 'gym', 'budget', 'books', 'goal', 'stats', 'more', 'profile', 'settings', 'admin'];
+const ORDER = ['today', 'plans', 'goals', 'food', 'study', 'gym', 'budget', 'books', 'goal', 'stats', 'more', 'profile', 'settings', 'admin'];
 // разделы, открываемые поверх вкладок (на телефоне — с кнопкой «назад»); платные — с ключом своего набора
 const SECTIONS: Record<string, string | null> = { goal: null, stats: null, study: 'study', gym: 'gym', budget: 'budget', books: 'books' };
 const SECTION_NAME: Record<string, string> = { study: 'Учёба', gym: 'Зал', budget: 'Бюджет', books: 'Книги' };
 // на компьютере в панели — и переехавшие разделы Pro
-const WIDE_TABS: Array<[string, string, string]> = [['today', 'today', 'Сегодня'], ['plans', 'plans', 'Планы'], ['food', 'food', 'Еда'], ['study', 'study', 'Учёба'], ['gym', 'gym', 'Зал'], ['budget', 'money', 'Бюджет'], ['books', 'books', 'Книги'], ['goal', 'target', 'Цель'], ['stats', 'stats', 'Статистика'], ['more', 'more', 'Ещё']];
+const WIDE_TABS: Array<[string, string, string]> = [['today', 'today', 'Сегодня'], ['plans', 'plans', 'Планы'], ['goals', 'flag', 'Цели'], ['food', 'food', 'Еда'], ['study', 'study', 'Учёба'], ['gym', 'gym', 'Зал'], ['budget', 'money', 'Бюджет'], ['books', 'books', 'Книги'], ['goal', 'target', 'Цель'], ['stats', 'stats', 'Статистика'], ['more', 'more', 'Ещё']];
 // разделы Pro, у которых уже есть свой экран
-const PRO_TABS: Record<string, string> = { 'Цели и повторы': 'plans', 'Анализ еды': 'food', 'Учёба': 'study:study', 'Учёба и вопросы': 'study:study', 'Вопросы дня': 'study:quiz', 'Вопросы': 'study:quiz', 'Зал': 'gym', 'Тренировка': 'gym', 'Бюджет': 'budget', 'Трата': 'budget', 'Книги': 'books', 'Чтение': 'books', 'Цель и прогноз': 'goal', 'Цель и план': 'goal', 'Статистика': 'stats', 'Статистика и итог недели': 'stats', 'Достижения': 'stats:awards', 'Итог недели': 'stats:week' };
+const PRO_TABS: Record<string, string> = { 'Цели и повторы': 'goals', 'Цели на период': 'goals', 'Анализ еды': 'food', 'Учёба': 'study:study', 'Учёба и вопросы': 'study:study', 'Вопросы дня': 'study:quiz', 'Вопросы': 'study:quiz', 'Зал': 'gym', 'Тренировка': 'gym', 'Бюджет': 'budget', 'Трата': 'budget', 'Книги': 'books', 'Чтение': 'books', 'Цель и прогноз': 'goal', 'Цель и план': 'goal', 'Статистика': 'stats', 'Статистика и итог недели': 'stats', 'Достижения': 'stats:awards', 'Итог недели': 'stats:week' };
 // пояс телефона — серверу, чтобы «сегодня» и «сейчас» совпадали с часами человека
 const ME = '/api/me';
 
 type SheetState =
   | { kind: 'none' } | { kind: 'add'; at?: string } | { kind: 'meal'; at?: string; meal?: Meal; day?: string } | { kind: 'drink'; at?: string; drink?: Drink; day?: string }
-  | { kind: 'steps' } | { kind: 'weight' } | { kind: 'task'; day: string | null; task?: TaskFull }
+  | { kind: 'steps' } | { kind: 'weight' } | { kind: 'task'; day: string | null; time?: string; task?: TaskFull }
   | { kind: 'paywall'; focus?: string } | { kind: 'settings' } | { kind: 'install' } | { kind: 'reminders' } | { kind: 'voice' } | { kind: 'aiConsent'; then?: SheetState } | { kind: 'feedback' } | { kind: 'whatsnew' }
   | { kind: 'search'; at?: string; day?: string } | { kind: 'ai'; at?: string; mode: 'photo' | 'text'; day?: string } | { kind: 'draft'; id: string } | { kind: 'week'; end?: string } | { kind: 'looks' } | { kind: 'levelup'; state: LookState };
 const TITLES: Record<string, string> = { looks: 'Внешний вид', levelup: 'Новый уровень!', whatsnew: 'Что нового', add: 'Записать', meal: 'Приём пищи', drink: 'Напиток', steps: 'Шаги за день', weight: 'Вес', task: 'Задача', paywall: '', settings: 'Профиль и нормы', install: 'На экран «Домой»', reminders: 'Напоминания', voice: 'Записать голосом', aiConsent: 'ИИ-помощник', feedback: 'Написать разработчику', search: 'Поиск еды', ai: 'Еда по фото или описанию', draft: 'Проверь приём пищи', week: 'Итог недели' };
@@ -341,6 +342,7 @@ export function App() {
   };
   const pro = (what: string, at?: string, inDay?: string) => { if (!can(sub, what)) { open({ kind: 'paywall', focus: what }); return; } if (PRO_OPEN[what]) { const next = PRO_OPEN[what]!(at, inDay); if ((next.kind === 'ai') && !me?.profile?.settings?.aiConsent) { open({ kind: 'aiConsent', then: next }); return; } open(next); return; } if (PRO_TABS[what]) { close(); const [t, st] = PRO_TABS[what]!.split(':'); if (t === 'study') setStudyTab(st as 'study' | 'quiz'); else setStatsTab(st as StatsTab | undefined); go(t!); return; } close(); toast(`«${what}» скоро появится`); };
   const setSub = (s: Subscription) => { setMe(m => m ? { ...m, subscription: s } : m); setDays({}); if (day) loadDay(day); };
+  const [plansAt, setPlansAt] = useState<{ day: string; t: number } | null>(null);
   const [quick, setQuick] = useState<{ tab: string; t: number } | null>(null), [back, setBack] = useState('today'), [statsTab, setStatsTab] = useState<StatsTab | undefined>(), [studyTab, setStudyTab] = useState<'study' | 'quiz' | undefined>();
   const go = (name: string, fromHistory = false) => {
     if (name === 'add') { open({ kind: 'add' }); return; }
@@ -454,7 +456,12 @@ export function App() {
       </section>
       <section className="screen" data-pos={pos('plans')} aria-hidden={tab !== 'plans'} inert={tab !== 'plans'}>
         <Boundary name="plans" onFeedback={() => open({ kind: 'feedback' })}>
-        {today && <Plans today={today} sub={sub} version={version} onAdd={d => open({ kind: 'task', day: d })} onOpen={t => open({ kind: 'task', day: t.day, task: t })} onPro={pro} onChanged={() => { if (day) loadDay(day); }} />}
+        {today && <Plans today={today} sub={sub} version={version} active={tab === 'plans'} at={plansAt ?? undefined} onAdd={(d, time) => open({ kind: 'task', day: d, time })} onOpen={t => open({ kind: 'task', day: t.day, task: t })} onPro={pro} onGoals={() => go('goals')} onChanged={() => { if (day) loadDay(day); }} />}
+        </Boundary>
+      </section>
+      <section className="screen" data-pos={pos('goals')} aria-hidden={tab !== 'goals'} inert={tab !== 'goals'}>
+        <Boundary name="goals" onFeedback={() => open({ kind: 'feedback' })}>
+        {today && tab === 'goals' && <Goals today={today} sub={sub} version={version} onPro={pro} onOpenDay={d => { setPlansAt({ day: d, t: Date.now() }); go('plans'); }} onChanged={() => setVersion(x => x + 1)} />}
         </Boundary>
       </section>
       <section className="screen" data-pos={pos('food')} aria-hidden={tab !== 'food'} inert={tab !== 'food'}>
@@ -533,7 +540,7 @@ export function App() {
         </div>
         <button className="side-add" title="Записать · клавиша N" aria-label="Записать" aria-keyshortcuts="N" onClick={() => go('add')}><Icon name="plus" /><span>Записать</span></button>
         <div className="side-list">
-          {item(['today', 'today', 'Сегодня'])}{item(['plans', 'plans', 'Планы'])}
+          {item(['today', 'today', 'Сегодня'])}{item(['plans', 'plans', 'Планы'])}{item(['goals', 'flag', 'Цели'])}
           {mine.map(item)}
           <p className="side-h">Обзор</p>
           {item(['goal', 'target', 'Цель и вес'])}{item(['stats', 'stats', 'Статистика'])}
@@ -577,7 +584,7 @@ export function App() {
       {sheet.kind === 'drink' && day && <DrinkForm key={sheet.drink?.id ?? 'new'} day={sheet.drink?.day ?? sheet.day ?? day} time={sheet.at} drink={sheet.drink} onDone={done} />}
       {sheet.kind === 'steps' && day && <NumberForm kind="steps" day={day} value={body?.steps || null} onDone={v => { patch(t => { if (t.parts.body) t.parts.body.steps = v ?? 0; return t; }); done(); }} />}
       {sheet.kind === 'weight' && day && <NumberForm kind="weight" day={day} value={body?.weight?.today ? body.weight.kg : null} onDone={v => { patch(t => { if (t.parts.body && v) t.parts.body.weight = { kg: v, day, today: true }; return t; }); done(); }} />}
-      {sheet.kind === 'task' && <TaskForm key={sheet.task?.id ?? `new-${sheet.day}`} day={sheet.day} task={sheet.task} plans={can(sub, 'plans')} onDone={done} />}
+      {sheet.kind === 'task' && <TaskForm key={sheet.task?.id ?? `new-${sheet.day}-${sheet.time ?? ''}`} day={sheet.day} time={sheet.time} task={sheet.task} plans={can(sub, 'plans')} onDone={done} />}
       {sheet.kind === 'paywall' && <Wait><Paywall sub={sub} focus={sheet.focus} onChange={setSub} onClose={close} /></Wait>}
       {sheet.kind === 'settings' && <SettingsForm me={me} onDone={s => { setMe(m => m && m.profile ? { ...m, profile: { ...m.profile, settings: s } } : m); done(); setDays({}); }} onRedo={() => { close(); setRedo(true); }} />}
       {sheet.kind === 'install' && <InstallHelp />}
