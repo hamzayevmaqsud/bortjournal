@@ -1,7 +1,7 @@
 /**
- * «Еда» — одна страница: сверху день (дата, одна кнопка «Добавить», кольцо КБЖУ, записи по приёмам пищи, напитки),
- * ниже — анализ (Pro): большой график по дням (неделя / месяц / полгода, ряды включаются чипами, норма — посередине),
- * средние за период против нормы, что выбивается, баланс БЖУ, когда ешь и главные источники калорий.
+ * «Еда» — одна страница: сверху день (дата с календарём, одна кнопка «Добавить», кольцо КБЖУ, записи по приёмам пищи, напитки),
+ * ниже — анализ (Pro): график по дням (неделя / месяц / полгода, у каждого ряда своя полоса и норма пунктиром),
+ * рекомендации по важности, неделя к неделе, средние против нормы, ровность и лучший день.
  */
 import { can } from '../lib/features';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -10,8 +10,8 @@ import { api, ApiError, type Drink, type FoodDay, type Meal, type Subscription }
 import { fmt, fmt1, plural, WDF } from '../lib/format';
 import { judge, judgeCaf, judgeNut, judgeWater, type Verdict } from '../lib/judge';
 import { buzz, useCountUp } from '../lib/motion';
-import { Donut, HBars, human } from '../components/Charts';
-import { FoodChart, FoodTable, normOf, SER, serOf, val, type FoodSeries, type SKey } from '../components/FoodChart';
+import { human } from '../components/Charts';
+import { estOf, FoodChart, FoodTable, isNut, normOf, SER, serOf, val, type FoodSeries, type SKey } from '../components/FoodChart';
 import { Icon } from '../components/Icon';
 import { HelpButton } from '../components/HelpButton';
 import { useToast } from '../components/Toasts';
@@ -51,10 +51,10 @@ const macroNorm = (n: { kcal: number; protein: number; fat: number; carbs: numbe
   return { protein, fat, carbs: n.carbs || Math.max(0, Math.round((n.kcal - protein * 4 - fat * 9) / 4)) };
 };
 /** маленькая полоска «значение / норма» для клетчатки, сахара, соли, воды, кофеина */
-function Mini({ name, color, v, norm, unit, f, verdict }: { name: string; color: string; v: number; norm: number; unit: string; f: (n: number) => string; verdict: Verdict }) {
+function Mini({ name, color, v, norm, unit, f, verdict, est }: { name: string; color: string; v: number; norm: number; unit: string; f: (n: number) => string; verdict: Verdict; est?: boolean }) {
   const p = norm ? Math.min(1, v / norm) : 0;
   return <div className="fmini" style={{ ['--c' as string]: color }}>
-    <div className="fmini-top"><span><i />{name}</span><b>{f(v)}<small> / {f(norm)} {unit}</small></b></div>
+    <div className="fmini-top"><span><i />{name}</span><b title={est ? 'Часть блюд без этих данных — оценка по названию' : undefined}>{est ? '≈' : ''}{f(v)}<small> / {f(norm)} {unit}</small></b></div>
     <span className="fmini-bar"><i style={{ width: `${p * 100}%` }} /></span>
     <span className={`fmini-st st-${verdict.lvl}`}>{verdict.text}</span>
   </div>;
@@ -146,10 +146,11 @@ function DayView({ day, today, sub, version, wide, extra, onAddDrink, onMeal, on
       <div className="fminis">
         <Mini name="Вода" color="var(--c-water)" v={t.waterMl / 1000} norm={norm.water / 1000} unit="л" f={fmt1} verdict={judgeWater(t.waterMl, norm.water, live)} />
         {xt && nn ? <>
-          <Mini name="Клетчатка" color="var(--c-fiber)" v={xt.fiber} norm={nn.fiber} unit="г" f={fmt1} verdict={xt.nutMeals ? judgeNut('fiber', xt.fiber, nn.fiber, live) : { lvl: 'info', icon: '•', text: 'нет данных' }} />
-          <Mini name="Сахар" color="var(--c-sugar)" v={xt.sugar} norm={nn.sugar} unit="г" f={fmt} verdict={xt.nut ? judgeNut('sugar', xt.sugar, nn.sugar, live) : { lvl: 'info', icon: '•', text: 'нет данных' }} />
-          <Mini name="Соль" color="var(--c-salt)" v={xt.salt} norm={nn.salt} unit="г" f={fmt1} verdict={xt.nutMeals ? judgeNut('salt', xt.salt, nn.salt, live) : { lvl: 'info', icon: '•', text: 'нет данных' }} />
+          <Mini name="Клетчатка" color="var(--c-fiber)" v={xt.fiber} norm={nn.fiber} unit="г" f={fmt1} est={!!xt.est?.fiber} verdict={xt.nutMeals ? judgeNut('fiber', xt.fiber, nn.fiber, live) : { lvl: 'info', icon: '•', text: 'нет записей' }} />
+          <Mini name="Сахар" color="var(--c-sugar)" v={xt.sugar} norm={nn.sugar} unit="г" f={fmt} est={!!xt.est?.sugar} verdict={xt.nut ? judgeNut('sugar', xt.sugar, nn.sugar, live) : { lvl: 'info', icon: '•', text: 'нет записей' }} />
+          <Mini name="Соль" color="var(--c-salt)" v={xt.salt} norm={nn.salt} unit="г" f={fmt1} est={!!xt.est?.salt} verdict={xt.nutMeals ? judgeNut('salt', xt.salt, nn.salt, live) : { lvl: 'info', icon: '•', text: 'нет записей' }} />
           <Mini name="Кофеин" color="var(--c-caf)" v={xt.caffeine} norm={x.cafMax} unit="мг" f={fmt} verdict={judgeCaf(xt.caffeine, x.cafMax)} />
+          {(xt.est?.fiber || xt.est?.sugar || xt.est?.salt) ? <p className="fminis-est">≈ — у {xt.est.fiber === xt.nutMeals ? 'всех' : 'части'} записей нет клетчатки, сахара или соли: посчитано по похожим продуктам из справочника</p> : null}
         </> : !can(sub, 'food') && <button type="button" className="link-btn fminis-pro" onClick={() => onPro('Анализ еды')}>Клетчатка, сахар, соль и кофеин за день<span className="lock">PRO</span></button>}
       </div>
     </section>
@@ -175,67 +176,70 @@ function DayView({ day, today, sub, version, wide, extra, onAddDrink, onMeal, on
   </div>;
 }
 
-/* ---------------- анализ: сводка периода ---------------- */
-type Tone = 'good' | 'warn' | 'bad' | 'info';
+/* ---------------- анализ: средние, рекомендации, неделя к неделе, лучший день ---------------- */
 const verdictOf = (k: SKey, v: number, n: number): Verdict =>
   k === 'kcal' || k === 'protein' || k === 'fat' || k === 'carbs' ? judge(k, v, n, false)
     : k === 'fiber' || k === 'sugar' || k === 'salt' ? judgeNut(k, v, n, false) : k === 'water' ? judgeWater(v, n, false) : judgeCaf(v, n);
-/** средние за период против нормы и что выбивается: дни с записями, без сегодняшнего (он ещё идёт) */
+/** средние за период против нормы: дни с записями, без сегодняшнего (он ещё идёт) */
 function summarize(s: FoodSeries) {
-  const done = s.days.filter(d => d.logged && d.day !== s.today), past = s.days.filter(d => d.day < s.today).length;
+  const done = s.days.filter(d => d.logged && d.day !== s.today);
   const rows = SER.map(def => {
     const vs = done.map(d => ({ d, v: val(d, def.k) })).filter((p): p is { d: typeof p.d; v: number } => p.v !== null), nn = normOf(s, def.k);
     const avg = vs.length ? vs.reduce((a, p) => a + p.v, 0) / vs.length : null;
-    return { def, vs, n: nn.n, real: nn.real, avg };
+    return { def, n: nn.n, real: nn.real, avg, est: vs.some(p => estOf(p.d, def.k)) };
   }).filter(r => r.avg !== null);
-  const notes: Array<{ tone: Tone; text: string; day?: string }> = [];
-  const K = rows.find(r => r.def.k === 'kcal');
-  if (!done.length) return { rows, notes, done: 0 };
-  notes.push({ tone: 'info', text: `Записи есть в ${done.length} из ${past} ${plural(past, 'дня', 'дней', 'дней')}.` });
-  if (K && K.vs.length) {
-    const good = K.vs.filter(p => judge('kcal', p.v, K.n, false).lvl === 'good').length;
-    notes.push({ tone: good / K.vs.length >= 0.6 ? 'good' : 'warn', text: `Калории в норме — ${good} из ${K.vs.length} ${plural(K.vs.length, 'дня', 'дней', 'дней')}.` });
-    if (K.vs.length >= 3) {
-      const by = K.vs.slice().sort((a, b) => Math.abs(a.v - K.n) - Math.abs(b.v - K.n)), best = by[0]!, worst = by.at(-1)!;
-      notes.push({ tone: 'good', text: `Ближе всего к норме — ${human(best.d.day)}: ${fmt(best.v)} ккал.`, day: best.d.day });
-      notes.push({ tone: 'warn', text: `Дальше всего — ${human(worst.d.day)}: ${fmt(worst.v)} ккал (${worst.v > K.n ? '+' : '−'}${fmt(Math.abs(worst.v - K.n))}).`, day: worst.d.day });
-    }
-    if (K.vs.length >= 10) {
-      const h = Math.floor(K.vs.length / 2), a1 = K.vs.slice(0, h).reduce((a, p) => a + p.v, 0) / h, a2 = K.vs.slice(h).reduce((a, p) => a + p.v, 0) / (K.vs.length - h);
-      if (Math.abs(a2 - a1) / a1 > 0.07) notes.push({ tone: 'info', text: `Калории ${a2 > a1 ? 'растут' : 'снижаются'}: в первой половине периода ${fmt(a1)}, во второй ${fmt(a2)} ккал в среднем.` });
-    }
-  }
-  // постоянно не хватает (белок, клетчатка, вода) или постоянно сверх (сахар, соль, кофеин, калории)
-  for (const r of rows) {
-    if (!r.real || r.vs.length < 3) continue;
-    const short = r.vs.filter(p => p.v < r.n * 0.8).length, over = r.vs.filter(p => p.v > r.n * (r.def.kind === 'max' ? 1 : 1.1)).length, all = r.vs.length;
-    const of = `${all} ${plural(all, 'дня', 'дней', 'дней')}`;
-    if (r.def.kind === 'min' && short / all >= 0.6) notes.push({ tone: 'bad', text: `${r.def.name}: не хватает в ${short} из ${of} — в среднем ${r.def.f(r.avg!)} из ${r.def.f(r.n)} ${r.def.unit}.` });
-    else if (r.def.kind !== 'min' && over / all >= 0.5) notes.push({ tone: 'bad', text: `${r.def.name}: выше ${r.def.kind === 'max' ? 'предела' : 'нормы'} в ${over} из ${of} — в среднем ${r.def.f(r.avg!)} при ${r.def.kind === 'max' ? 'пределе' : 'норме'} ${r.def.f(r.n)} ${r.def.unit}.` });
-  }
-  if (!notes.some(n => n.tone === 'bad')) notes.push({ tone: 'good', text: 'Постоянных недоборов и переборов не видно — так держать.' });
-  return { rows, notes, done: done.length };
+  return { rows, done: done.length };
+}
+interface Advice { key: string; icon: string; tone: 'bad' | 'warn' | 'good' | 'info'; title: string; tip: string; why: string; day?: string }
+interface WeekAvg { days: number; kcal: number; protein: number; fiber: number; sugar: number; water: number }
+interface Insights {
+  logged: number; advice: Advice[]; norms: Record<string, number>;
+  consistency: { period: number; logged: number; kcal: number; protein: number; both: number; streak: number };
+  best: { day: string; kcal: number; protein: number; fiber: number; why: string[]; meals: string[] } | null;
+  weeks: { cur: WeekAvg; prev: WeekAvg } | null;
+}
+/** уровень калорий дня — как на сервере (kcalLevel): в норме 70–103% */
+const kcalGood = (v: number, n: number) => v > 0 && v / n >= 0.7 && v / n <= 1.03;
+
+/** неделя к неделе: стрелка — куда сдвинулось, цвет — ближе к норме стало или дальше */
+function WeekRow({ k, cur, prev, norm }: { k: SKey; cur: number; prev: number; norm: number }) {
+  const s = serOf(k), d = cur - prev, unit = k === 'water' ? 'л' : s.unit, f = (v: number) => s.f(v);
+  const small = Math.abs(d) < (k === 'kcal' ? 40 : k === 'water' ? 100 : k === 'fiber' ? 1 : 3);
+  const dist = (v: number) => s.kind === 'min' ? Math.max(0, norm - v) : s.kind === 'max' ? Math.max(0, v - norm) : Math.abs(v - norm);
+  // оба значения в пределах нормы — сдвиг не хорош и не плох
+  const better = dist(cur) < dist(prev), tone = small || dist(cur) === dist(prev) ? 'same' : better ? 'up' : 'down';
+  return <div className={`fwk-r t-${tone}`} style={{ ['--c' as string]: s.color }}>
+    <span className="fwk-n"><i />{s.name}</span>
+    <span className="fwk-p">{f(prev)}</span>
+    <span className="fwk-v"><b>{f(cur)}</b> {unit}</span>
+    <span className="fwk-d" aria-label={small ? 'почти без изменений' : `${d > 0 ? 'больше' : 'меньше'} на ${f(Math.abs(d))} ${unit}, ${dist(cur) === dist(prev) ? 'в пределах нормы' : better ? 'ближе к норме' : 'дальше от нормы'}`}>
+      {small ? '≈' : <>{d > 0 ? '↑' : '↓'} {f(Math.abs(d))}</>}</span>
+  </div>;
 }
 
 const RANGES: Array<[string, string, number]> = [['week', 'Неделя', 7], ['month', 'Месяц', 30], ['half', '6 месяцев', 183]];
 const RNAME: Record<string, string> = { week: 'неделю', month: 'месяц', half: 'полгода' };
-function Analysis({ today, day, a, version, onDay }: { today: string; day: string; a: any; version: number; onDay: (d: string) => void }) {
+const SEL0: SKey[] = ['kcal'];
+function Analysis({ today, version, onDay }: { today: string; version: number; onDay: (d: string) => void }) {
   const [range, setRange] = useState<string>(() => recall<string>('food-range') ?? 'month');
-  const [sel, setSel] = useState<SKey[]>(['kcal']); // по умолчанию — только калории
-  const [data, setData] = useState<FoodSeries | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  // выбранные ряды помним; пустой выбор тоже можно — тогда подсказка
+  const [sel, setSel] = useState<SKey[]>(() => { const v = recall<SKey[]>('food-sel'); return Array.isArray(v) ? v.filter(k => SER.some(s => s.k === k)) : SEL0; });
+  const [data, setData] = useState<FoodSeries | null>(null), [ins, setIns] = useState<Insights | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState('');
   useEffect(() => {
-    const len = RANGES.find(r => r[0] === range)![2]; setBusy(true); setErr('');
-    api<FoodSeries>(`/api/food/series?from=${addDays(today, -(len - 1))}&to=${today}`).then(setData, e => setErr(e instanceof ApiError ? e.message : 'Не получилось загрузить')).finally(() => setBusy(false));
+    const len = RANGES.find(r => r[0] === range)![2], q = `from=${addDays(today, -(len - 1))}&to=${today}`; setBusy(true); setErr('');
+    Promise.all([api<FoodSeries>(`/api/food/series?${q}`).then(setData), api<Insights>(`/api/food/insights?${q}`).then(setIns, () => setIns(null))])
+      .catch(e => setErr(e instanceof ApiError ? e.message : 'Не получилось загрузить')).finally(() => setBusy(false));
   }, [range, today, version]);
-  const toggle = (k: SKey) => { buzz(6); setSel(s => s.includes(k) ? (s.length > 1 ? s.filter(x => x !== k) : s) : [...s, k]); };
+  const toggle = (k: SKey) => { buzz(6); setSel(s => remember('food-sel', s.includes(k) ? s.filter(x => x !== k) : [...s, k])); };
   const sum = data ? summarize(data) : null;
   const has = (k: SKey) => !!data?.days.some(d => val(d, k) !== null);
-  const SPLIT: Record<string, [string, string]> = { protein: ['Белки', 'var(--c-prot)'], fat: ['Жиры', 'var(--c-fat)'], carbs: ['Углеводы', 'var(--c-carb)'] };
-  const TIME_C = ['#F2B48C', '#E3874F', '#B9531F', '#7A2A17'];
   const noNorm = data ? sel.filter(k => !normOf(data, k).real) : [];
+  // ровность: квадратик на день периода (до месяца) — в норме калорий, записан, пусто
+  const strip = data && range !== 'half' ? data.days.filter(d => d.day < today).map(d => ({ d: d.day, lvl: !d.logged || !(d.meals || d.kcal) ? 'none' : kcalGood(d.kcal, data.norms.kcal ?? 0) ? 'good' : 'off' })) : null;
+  const c = ins?.consistency, b = ins?.best, wk = ins?.weeks, N = ins?.norms ?? {};
   return <section className="fan" aria-labelledby="fan-h" data-tour="food-an">
     <div className="fan-head">
-      <div><h2 id="fan-h">Анализ</h2><p>Как ты ешь за {RNAME[range]}: калории и всё остальное против нормы</p></div>
+      <div><h2 id="fan-h">Анализ</h2><p>Как ты ешь за {RNAME[range]}: каждый показатель против своей нормы и что с этим делать</p></div>
       <div className="seg-tabs" role="group" aria-label="Период">{RANGES.map(([k, name]) => <button key={k} type="button" aria-pressed={range === k} className={range === k ? 'on' : ''} onClick={() => { setRange(remember('food-range', k)); buzz(6); }}>{name}</button>)}</div>
     </div>
     {err && <p className="form-err">{err}</p>}
@@ -243,58 +247,129 @@ function Analysis({ today, day, a, version, onDay }: { today: string; day: strin
       <section className="wc span12 fch-card">
         <div className="fch-chips" role="group" aria-label="Что показать на графике">{SER.map(s => { const on = sel.includes(s.k);
           return <button key={s.k} type="button" aria-pressed={on} className={`fchip ${on ? 'on' : ''} ${s.k === 'kcal' ? 'k' : ''} ${data && !has(s.k) ? 'empty' : ''}`} style={{ ['--c' as string]: s.color }} onClick={() => toggle(s.k)} title={data && !has(s.k) ? 'За этот период данных нет' : undefined}>
-            <i aria-hidden="true" />{s.name}{data && !has(s.k) && <small>нет данных</small>}</button>; })}</div>
+            <i aria-hidden="true" />{s.name}{data && !has(s.k) && <small>нет данных</small>}</button>; })}
+          {sel.length > 1 && <button type="button" className="fchip-clear" onClick={() => { buzz(6); setSel(remember('food-sel', [])); }}>Снять все</button>}</div>
         {data ? <FoodChart data={data} sel={sel} onDay={onDay} busy={busy} /> : <div className="skel" style={{ height: 300 }} />}
-        <p className="card-note fch-note">Каждая линия — в своём масштабе: <b>середина — её норма</b>, верх — двойная норма. Шкала слева — {serOf(sel[0] ?? 'kcal').name.toLowerCase()}, остальное — при наведении на день.
-          {noNorm.length > 0 && ` У ряда «${noNorm.map(k => serOf(k).name).join('», «')}» нормы нет — масштаб по максимуму за период.`} Клетчатка, сахар и соль известны для еды по фото и описанию.</p>
+        {sel.length > 0 && <p className="card-note fch-note">У каждого показателя своя полоса и <b>своя норма — пунктир его цвета</b>; у калорий, жиров и углеводов мягкая полоса — ±10% от нормы.
+          {noNorm.length > 0 && ` У ряда «${noNorm.map(k => serOf(k).name).join('», «')}» нормы нет.`}{sel.some(isNut) && ' Клетчатка, сахар и соль — из фото, описания и справочника; где их нет, оценка по названию блюда (≈).'}</p>}
         {data && <FoodTable data={data} sel={sel} />}
       </section>
+
+      <section className="wc span7 frec-card">
+        <div className="card-head"><h2>Рекомендации</h2>{ins && ins.logged > 0 && <span className="count">за {ins.logged} {plural(ins.logged, 'день', 'дня', 'дней')}</span>}</div>
+        {!ins ? <div className="skel" style={{ height: 180 }} /> : ins.advice.length ? <ol className="frec">{ins.advice.map(a => <li key={a.key} className={`t-${a.tone}`}>
+          <span className="frec-ic" aria-hidden="true"><Icon name={a.icon} /></span>
+          <div><b>{a.title}</b><p>{a.tip}</p>{a.why && <small>{a.why}</small>}</div>
+        </li>)}</ol> : <p className="card-note">Советы появятся, когда за период будет хотя бы три дня с записями еды.</p>}
+      </section>
+
+      <section className="wc span5 fwk-card">
+        <div className="card-head"><h2>Неделя к неделе</h2></div>
+        {wk ? <>
+          <div className="fwk-h" aria-hidden="true"><span /><span>прошлая</span><span>эта</span><span /></div>
+          <div className="fwk">
+            <WeekRow k="kcal" cur={wk.cur.kcal} prev={wk.prev.kcal} norm={N.kcal ?? 0} />
+            <WeekRow k="protein" cur={wk.cur.protein} prev={wk.prev.protein} norm={N.protein ?? 0} />
+            <WeekRow k="fiber" cur={wk.cur.fiber} prev={wk.prev.fiber} norm={N.fiber ?? 0} />
+            <WeekRow k="sugar" cur={wk.cur.sugar} prev={wk.prev.sugar} norm={N.sugar ?? 0} />
+            {wk.cur.water > 0 && <WeekRow k="water" cur={wk.cur.water} prev={wk.prev.water} norm={N.water ?? 0} />}
+          </div>
+          <p className="card-note">Средние за 7 завершённых дней против 7 до них. Зелёная стрелка — ближе к норме, красная — дальше.</p>
+        </> : <p className="card-note">Нужно хотя бы по два дня с записями на этой и прошлой неделе.</p>}
+      </section>
+
       {sum && <section className="wc span7">
-        <div className="card-head"><h2>В среднем за {RNAME[range]}</h2>{sum.done > 0 && <span className="count">{sum.done} {plural(sum.done, 'день', 'дня', 'дней')} с записями</span>}</div>
+        <div className="card-head"><h2>В среднем за {RNAME[range]}</h2>{sum.done > 0 && <span className="count">{sum.done} {plural(sum.done, 'день', 'дня', 'дней')}</span>}</div>
         {sum.rows.length ? <div className="favg">{sum.rows.map(r => { const p = r.avg! / r.n;
           return <div key={r.def.k} className="favg-r" style={{ ['--c' as string]: r.def.color }}>
             <span className="favg-n"><i />{r.def.name}</span>
-            <span className="favg-v"><b>{r.def.f(r.avg!)}</b>{r.real ? ` / ${r.def.f(r.n)}` : ''} {r.def.unit}</span>
-            {/* полоса до двойной нормы, отметка — норма посередине, как на графике */}
+            <span className="favg-v"><b>{r.est ? '≈' : ''}{r.def.f(r.avg!)}</b>{r.real ? ` / ${r.def.f(r.n)}` : ''} {r.def.unit}</span>
+            {/* полоса до двойной нормы, отметка — норма посередине */}
             <span className="favg-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, p / 2 * 100)}%` }} /><em /></span>
             {r.real ? <Chip v={verdictOf(r.def.k, r.avg!, r.n)} /> : <span />}
           </div>; })}</div> : <p className="card-note">За этот период завершённых дней с записями нет.</p>}
       </section>}
-      {sum && <section className="wc span5">
-        <div className="card-head"><h2>Что видно</h2></div>
-        {sum.notes.length ? <ul className="fnotes">{sum.notes.map(n => <li key={n.text} className={`t-${n.tone}`}>{n.day ? <button type="button" className="fnote-day" onClick={() => onDay(n.day!)}>{n.text}<Icon name="chev" /></button> : n.text}</li>)}</ul>
-          : <p className="card-note">Появится, когда за период будут дни с записями.</p>}
-      </section>}
-      {a && <section className="wc span6">
-        <div className="card-head"><h2>Баланс БЖУ · {a.live ? 'сегодня' : human(a.day)}</h2></div>
-        {a.split ? <div className="split">
-          <Donut parts={a.split.map((s: any) => ({ name: SPLIT[s.key]![0], v: s.kcal, color: SPLIT[s.key]![1] }))} size={150} center={<><b>{fmt(a.split.reduce((x: number, s: any) => x + s.kcal, 0))}</b><small>ккал из БЖУ</small></>} />
-          <div className="split-rows">{a.split.map((s: any) => { const [lo, hi] = s.range, v: Verdict = s.pct < lo ? { lvl: 'low', icon: '▼', text: `ниже нормы ${lo}–${hi}%` } : s.pct > hi ? { lvl: 'warn', icon: '▲', text: `выше нормы ${lo}–${hi}%` } : { lvl: 'good', icon: '✓', text: `норма ${lo}–${hi}%` };
-            return <div className="split-row" key={s.key}><span className="split-name"><i style={{ background: SPLIT[s.key]![1] }} />{SPLIT[s.key]![0]}</span>
-              <span className="split-bar"><span className="split-band" style={{ left: `${lo}%`, width: `${hi - lo}%` }} /><span className="split-mark" style={{ left: `${Math.min(100, s.pct)}%`, background: SPLIT[s.key]![1] }} /></span><b className="split-pct">{s.pct}%</b><Chip v={v} /></div>; })}
-            <p className="card-note">Полоса — здоровый диапазон доли калорий (AMDR), точка — выбранный день.</p>
-            {a.goal === 'lose' && a.split[0].pct > 25 && <p className="card-note">На похудении белка больше обычного — это нормально: он сохраняет мышцы.</p>}
-          </div></div> : <p className="card-note">Запиши еду с БЖУ за {a.live ? 'сегодня' : human(a.day)} — и здесь появится баланс.</p>}
-      </section>}
-      {a && <section className="wc span6">
-        <div className="card-head"><h2>Когда ешь · 7 дней</h2></div>
-        {a.timing ? <div className="split">
-          <Donut parts={a.timing.slots.map((s: any, i: number) => ({ name: s.name, v: s.pct, color: TIME_C[i]! }))} size={150} center={<><b>{a.timing.days} {plural(a.timing.days, 'день', 'дня', 'дней')}</b><small>с записями</small></>} />
-          <div className="split-rows">{a.timing.slots.map((s: any, i: number) => <div className="split-row slim" key={s.key}><span className="split-name"><i style={{ background: TIME_C[i] }} />{s.name} <small>{s.hint}</small></span><b className="split-pct">{s.pct}%</b><span className="muted">{fmt(s.perDay)} ккал/день</span></div>)}
-            {a.timing.days >= 3 && <Chip v={a.timing.late > 0.25 ? { lvl: 'warn', icon: '▲', text: `Поздно съедается ${Math.round(a.timing.late * 100)}% калорий — это мешает сну` } : { lvl: 'good', icon: '✓', text: 'Поздних калорий немного' }} />}
-          </div></div> : <p className="card-note">Здесь будет видно, в какое время ты съедаешь больше всего. Время берётся из записей еды.</p>}
-      </section>}
-      {a?.report && <section className="wc span12">
-        <div className="card-head"><h2>Источники калорий · 7 дней</h2></div>
-        <div className="report-cols">
-          <div><h3 className="sub-h">Главные источники</h3><HBars rows={a.report.top.map((x: any) => ({ label: x.name, v: x.pct, text: `${x.pct}%` }))} color="var(--c-kcal)" /></div>
-          <div><h3 className="sub-h">Заметки</h3><ul className="goal-lines">{a.report.notes.map((n: string) => <li key={n}>{n.replace(/ — подсказки в «Чем закрыть норму»/, '')}</li>)}</ul></div>
-        </div>
-        <p className="card-note">За {a.report.days} {plural(a.report.days, 'день', 'дня', 'дней')} с записями из последних 7 (без сегодняшнего).</p>
+
+      {ins && c && <section className="wc span5 fbest-card">
+        <div className="card-head"><h2>Ровность</h2>{c.logged > 0 && <span className="count">{Math.round(c.kcal / c.logged * 100)}% в норме</span>}</div>
+        {c.logged ? <>
+          <p className="fcons"><b>{c.kcal}</b> из {c.logged} {plural(c.logged, 'дня', 'дней', 'дней')} — калории в норме{N.protein ? <>, <b>{c.protein}</b> — белок добран</> : null}{c.streak >= 2 ? <>. Серия: <b>{c.streak} {plural(c.streak, 'день', 'дня', 'дней')}</b> подряд</> : '.'}</p>
+          {strip && <div className="fstrip" role="img" aria-label={`По дням: ${strip.filter(x => x.lvl === 'good').length} в норме, ${strip.filter(x => x.lvl === 'off').length} вне нормы, ${strip.filter(x => x.lvl === 'none').length} без записей`}>
+            {strip.map(x => <i key={x.d} className={`l-${x.lvl}`} title={`${human(x.d)}: ${x.lvl === 'good' ? 'в норме' : x.lvl === 'off' ? 'вне нормы' : 'нет записей'}`} />)}</div>}
+          {strip && <div className="fstrip-key" aria-hidden="true"><span><i className="l-good" />в норме</span><span><i className="l-off" />вне нормы</span><span><i className="l-none" />нет записей</span></div>}
+        </> : <p className="card-note">Пока нет завершённых дней с записями.</p>}
+        {b && <div className="fbest">
+          <h3 className="sub-h">Лучший день — {human(b.day)}</h3>
+          <div className="fbest-why">{b.why.map(w => <span key={w} className="st st-good"><i aria-hidden="true">✓</i>{w}</span>)}</div>
+          {b.meals.length > 0 && <p className="card-note">Ел: {b.meals.join(', ')}</p>}
+          <button type="button" className="link-btn" onClick={() => onDay(b.day)}>Открыть день<Icon name="chev" /></button>
+        </div>}
       </section>}
     </div>
-    {day !== today && <p className="card-note fan-foot">Баланс БЖУ — за {human(day)}; график и средние — по сегодня.</p>}
   </section>;
+}
+
+/* ---------------- выбор дня: календарь месяца, точки — дни с записями ---------------- */
+const MONN = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+const monthAdd = (m: string, k: number) => { const [y, mm] = m.split('-').map(Number) as [number, number], d = new Date(Date.UTC(y, mm - 1 + k, 1)); return d.toISOString().slice(0, 7); };
+function DatePick({ day, today, wide, label, onPick }: { day: string; today: string; wide: boolean; label: string; onPick: (d: string) => void }) {
+  const [open, setOpen] = useState(false), [month, setMonth] = useState(day.slice(0, 7)), [focus, setFocus] = useState(day);
+  const [marks, setMarks] = useState<Record<string, Set<string>>>({}), wrap = useRef<HTMLDivElement>(null), grid = useRef<HTMLDivElement>(null);
+  const hoverT = useRef<number | undefined>(undefined), byHover = useRef(false), last = addDays(today, 7);
+  useEffect(() => { if (!open) { setMonth(day.slice(0, 7)); setFocus(day); } }, [day, open]);
+  // точки: дни с записями — по месяцу, один раз за открытие
+  useEffect(() => {
+    if (!open || marks[month]) return;
+    api<{ days: string[] }>(`/api/food/days?month=${month}`).then(r => setMarks(m => ({ ...m, [month]: new Set(r.days) })), () => {});
+  }, [open, month]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!open) return;
+    const out = (e: PointerEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('pointerdown', out); return () => document.removeEventListener('pointerdown', out);
+  }, [open]);
+  // фокус — на выбранный день, и следом при ходьбе стрелками
+  useEffect(() => { if (open && !byHover.current) grid.current?.querySelector<HTMLButtonElement>(`[data-day="${focus}"]`)?.focus(); }, [open, focus]);
+  const close = (back = true) => { setOpen(false); byHover.current = false; if (back) wrap.current?.querySelector<HTMLButtonElement>('.cur')?.focus(); };
+  const pick = (d: string) => { if (d > last) return; onPick(d); buzz(6); close(); };
+  const go = (d: string) => { if (d > last) d = last; setFocus(d); setMonth(d.slice(0, 7)); byHover.current = false; };
+  const key = (e: React.KeyboardEvent) => {
+    const step: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+    if (e.key in step) { e.preventDefault(); go(addDays(focus, step[e.key]!)); }
+    else if (e.key === 'PageUp' || e.key === 'PageDown') { e.preventDefault(); const m = monthAdd(focus.slice(0, 7), e.key === 'PageUp' ? -1 : 1), dd = Math.min(+focus.slice(8), new Date(Date.UTC(+m.slice(0, 4), +m.slice(5), 0)).getUTCDate()); go(`${m}-${String(dd).padStart(2, '0')}`); }
+    else if (e.key === 'Home') { e.preventDefault(); go(today); }
+    else if (e.key === 'Escape') { e.preventDefault(); close(); }
+  };
+  // наведение мышью открывает с задержкой и закрывает, если открыло наведение; касание и клик — переключают
+  const enter = (e: React.PointerEvent) => { if (e.pointerType !== 'mouse' || open) return; clearTimeout(hoverT.current); hoverT.current = window.setTimeout(() => { byHover.current = true; setOpen(true); }, 260); };
+  const leave = (e: React.PointerEvent) => { if (e.pointerType !== 'mouse') return; clearTimeout(hoverT.current); if (byHover.current) hoverT.current = window.setTimeout(() => { if (byHover.current) close(false); }, 320); };
+  useEffect(() => () => clearTimeout(hoverT.current), []);
+
+  const [y, m] = month.split('-').map(Number) as [number, number], len = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7, has = marks[month];
+  const cells = Array.from({ length: len }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`), tabDay = focus.slice(0, 7) === month ? focus : cells[0];
+  return <div className="fdp" ref={wrap} onPointerEnter={enter} onPointerLeave={leave}>
+    <button type="button" className={`cur ${day !== today ? 'not-today' : ''} ${open ? 'on' : ''}`} aria-haspopup="dialog" aria-expanded={open}
+      aria-label={`${label}. Выбрать день в календаре`} onClick={() => { clearTimeout(hoverT.current); if (open && byHover.current) { byHover.current = false; setFocus(day); grid.current?.querySelector<HTMLButtonElement>(`[data-day="${day}"]`)?.focus(); return; } setOpen(o => !o); byHover.current = false; buzz(6); }}>
+      <Icon name="calendar" className="ic fdp-ic" />{wide || day !== today ? <span>{label}</span> : null}
+    </button>
+    {open && <div className="fdp-pop" role="dialog" aria-label="Выбор дня" onKeyDown={key} onPointerDown={() => { byHover.current = false; }}>
+      <div className="fdp-head">
+        <button type="button" onClick={() => setMonth(monthAdd(month, -1))} aria-label="Предыдущий месяц"><Icon name="chevL" /></button>
+        <b aria-live="polite">{MONN[m - 1]} {y}</b>
+        <button type="button" onClick={() => setMonth(monthAdd(month, 1))} disabled={monthAdd(month, 1) > last.slice(0, 7)} aria-label="Следующий месяц"><Icon name="chev" /></button>
+      </div>
+      <div className="fdp-wd" aria-hidden="true">{['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map(w => <span key={w}>{w}</span>)}</div>
+      <div className="fdp-grid" ref={grid} role="group" aria-label={`${MONN[m - 1]} ${y}`}>
+        {Array.from({ length: lead }, (_, i) => <span key={`e${i}`} />)}
+        {cells.map(d => { const off = d > last, rec = !!has?.has(d), dt = parseDay(d);
+          return <button key={d} type="button" data-day={d} tabIndex={d === tabDay ? 0 : -1} disabled={off}
+            className={`${d === day ? 'sel' : ''} ${d === today ? 'today' : ''} ${rec ? 'rec' : ''}`} aria-pressed={d === day} aria-current={d === today ? 'date' : undefined}
+            aria-label={`${dt.getUTCDate()} ${MON[dt.getUTCMonth()]}, ${WDF[dt.getUTCDay()]}${d === today ? ', сегодня' : ''}${rec ? ', есть записи' : ''}`}
+            onClick={() => pick(d)} onFocus={() => setFocus(d)}>{+d.slice(8)}<i aria-hidden="true" /></button>; })}
+      </div>
+      <div className="fdp-foot"><span><i aria-hidden="true" />есть записи</span>{day !== today && <button type="button" onClick={() => pick(today)}>Сегодня</button>}</div>
+    </div>}
+  </div>;
 }
 
 export function Food({ today, sub, version, wide, onAddMeal, onAddDrink, onMeal, onDrink, onPro, onChanged }: {
@@ -303,7 +378,7 @@ export function Food({ today, sub, version, wide, onAddMeal, onAddDrink, onMeal,
 }) {
   const [day, setDay] = useState(today), [a, setA] = useState<any>(null), top = useRef<HTMLDivElement>(null), pro = can(sub, 'food');
   useEffect(() => { setDay(today); }, [today]);
-  // анализ выбранного дня (Pro): клетчатка, сахар, соль, кофеин в карточке дня и баланс БЖУ ниже
+  // анализ выбранного дня (Pro): клетчатка, сахар, соль и кофеин в карточке дня
   useEffect(() => { if (!pro) { setA(null); return; } api<any>(`/api/food/analysis?day=${day}`).then(setA, () => setA(null)); }, [day, version, pro]);
   const dt = parseDay(day), off = Math.round((dt.getTime() - parseDay(today).getTime()) / 864e5);
   const rel = off === 0 ? 'сегодня' : off === -1 ? 'вчера' : off === 1 ? 'завтра' : '';
@@ -317,19 +392,19 @@ export function Food({ today, sub, version, wide, onAddMeal, onAddDrink, onMeal,
       <div className="fp-ctrl">
         <div className="datenav" data-tour="food-date">
           <button onClick={() => setDay(addDays(day, -1))} aria-label="Предыдущий день"><Icon name="chevL" /></button>
-          <button className={`cur ${off ? 'not-today' : ''}`} onClick={() => setDay(today)}>{rel || human(day)}{rel && wide ? ` · ${human(day)}` : ''}</button>
+          <DatePick day={day} today={today} wide={wide} label={`${rel || human(day)}${rel && wide ? ` · ${human(day)}` : ''}`} onPick={setDay} />
           <button onClick={() => setDay(addDays(day, 1))} disabled={day >= addDays(today, 7)} aria-label="Следующий день"><Icon name="chev" /></button>
         </div>
         <AddButton sub={sub} onPick={add} />
       </div>
     </header>
     <DayView day={day} today={today} sub={sub} version={version} wide={wide} extra={a} onAddDrink={() => onAddDrink(day)} onMeal={onMeal} onDrink={onDrink} onPro={w => onPro(w, day)} onChanged={onChanged} />
-    {pro ? <Analysis today={today} day={day} a={a} version={version} onDay={openDay} />
+    {pro ? <Analysis today={today} version={version} onDay={openDay} />
       : <section className="fan" aria-labelledby="fan-h">
         <div className="fan-head"><div><h2 id="fan-h">Анализ</h2><p>График по дням за неделю, месяц и полгода: калории, БЖУ, клетчатка, сахар, соль, кофеин и вода против нормы</p></div></div>
         <button type="button" className="wc fan-lock" onClick={() => onPro('Анализ еды')}>
           <svg viewBox="0 0 320 90" aria-hidden="true" preserveAspectRatio="none"><line x1="0" x2="320" y1="45" y2="45" /><path d="M0,52 L40,38 L80,47 L120,30 L160,50 L200,41 L240,56 L280,36 L320,44" /></svg>
-          <span><b>Открыть анализ</b><small>средние против нормы, лучшие и худшие дни, чего постоянно не хватает</small></span><span className="lock">PRO</span>
+          <span><b>Открыть анализ</b><small>график с нормами, рекомендации по твоим записям, неделя к неделе и лучший день</small></span><span className="lock">PRO</span>
         </button>
       </section>}
   </div>;
