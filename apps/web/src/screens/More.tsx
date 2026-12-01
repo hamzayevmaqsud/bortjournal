@@ -17,7 +17,7 @@ const installed = () => nativeApp() || matchMedia('(display-mode: standalone)').
 
 // уже переехали в новую версию — открываются по-настоящему
 const PRO_SECTIONS: Array<[string, string, string, string]> = [
-  ['goals', 'Цели на период', 'flag', 'var(--orange)'], ['goal', 'Цель и прогноз', 'target', 'var(--steps)'], ['gym', 'Зал', 'gym', 'var(--gym)'], ['study', 'Учёба и вопросы', 'study', 'var(--study)'],
+  ['goal', 'Цель и прогноз', 'target', 'var(--steps)'], ['gym', 'Зал', 'gym', 'var(--gym)'], ['study', 'Учёба и вопросы', 'study', 'var(--study)'],
   ['budget', 'Бюджет', 'money', 'var(--money)'], ['books', 'Книги', 'books', 'var(--books)'], ['stats', 'Статистика', 'stats', 'var(--orange)'],
   ['awards', 'Достижения', 'medal', 'var(--quiz)'], ['reminders', 'Напоминания', 'drop', 'var(--water)']
 ];
@@ -44,7 +44,7 @@ export function ThemePick({ me, onSaved }: { me: Me; onSaved: (s: Record<string,
 /** живая сводка раздела вместо «открыть»: что там сейчас */
 export type MoreSummary = Partial<Record<string, string>>;
 // разделы, которые на компьютере уже есть в нижней панели — в «Ещё» их не дублируем
-const IN_DOCK = new Set(['goals', 'goal', 'gym', 'study', 'budget', 'books', 'stats']);
+const IN_DOCK = new Set(['goal', 'gym', 'study', 'budget', 'books', 'stats']);
 export function More({ me, wide = false, desk, onDesk, onLooks, summary = {}, onPaywall, onPro, onProfile, onSettings, onInstall, onLogout, onFeedback, onWhatsNew, onAdmin, onTour }: { me: Me; wide?: boolean; desk?: 'side' | 'old'; onDesk?: (v: 'side' | 'old') => void; onLooks?: () => void; summary?: MoreSummary; onWhatsNew?: () => void; onTour?: () => void; onFeedback?: () => void; onAdmin?: () => void; onPaywall: (focus?: string) => void; onPro: (what: string) => void; onProfile: () => void; onSettings: () => void; onInstall: () => void; onLogout: () => void; onSaved?: (s: Record<string, unknown>) => void }) {
   const s = me.profile?.settings ?? {}, sub = me.subscription, [pw, setPw] = useState(false);
   return <div className="day more-page">

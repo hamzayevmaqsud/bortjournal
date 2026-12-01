@@ -1,22 +1,22 @@
 /**
- * «Планы» как газета: шапка с датой, полоса недели, строка быстрой задачи и спокойные колонки —
- * задачи дня (без даты, повторы), привычки и важные даты, заметки-стикеры. Пустых блоков нет: нечего показать — блока нет.
- * Второй вид — календарь недели по часам (на телефоне — три дня). Вид запоминается на устройстве.
- * «Создать» — привычка, задача, заметка или важная дата; при входе на страницу кнопка коротко светится.
- * Цели по периодам переехали в отдельный раздел «Цели» (screens/Goals.tsx).
+ * «Планы»: «Стена» — полоса целей, неделя и колонки (день и «Без даты» отдельными блоками, повторы; привычки и важные даты;
+ * заметки-стикеры). Пустых блоков нет. Второй вид — календарь по часам (на телефоне — три дня). Вид запоминается на устройстве.
+ * Всё новое — через «Создать» (привычка, задача, заметка, важная дата); при входе кнопка коротко светится.
+ * Цели — внутри «Планов»: кнопка «Цели» и плитки полосы открывают полный вид (screens/Goals.tsx), #goals ведёт сюда же.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { addDays, mondayOf, parseDay } from '@bortjournal/core';
+import { addDays, mondayOf, parseDay, type PeriodKind } from '@bortjournal/core';
 import { api, ApiError, type Habit, type HabitsDay, type ImportantDate, type Note, type Subscription, type TaskFull } from '../lib/api';
 import { can } from '../lib/features';
 import { MONG, plural } from '../lib/format';
 import { buzz } from '../lib/motion';
 import { useWide } from '../lib/wide';
 import { Icon } from '../components/Icon';
+import { Glyph } from '../components/Glyph';
+import { Goals, GoalsStrip } from './Goals';
 import { HelpButton } from '../components/HelpButton';
 import { Sheet } from '../components/Sheet';
 import { Tasks } from '../components/Tasks';
-import { TaskInput } from '../components/TaskInput';
 import { Habits } from '../components/Habits';
 import { WeekCal } from '../components/WeekCal';
 import { CreateMenu, DateForm, HabitForm, NoteForm, NotesArchive, type CreateKind } from '../components/PlanForms';
@@ -36,11 +36,11 @@ const VIEW_KEY = 'lumi.plans.view';
 type PlanSheet = null | { kind: 'create' } | { kind: 'habit'; habit?: Habit } | { kind: 'note'; note?: Note } | { kind: 'date'; date?: ImportantDate } | { kind: 'archive' };
 const SHEET_TITLE: Record<string, string> = { create: 'Создать', habit: 'Привычка', note: 'Заметка', date: 'Важная дата', archive: 'Архив заметок' };
 
-export function Plans({ today, sub, version, active = true, at, onAdd, onOpen, onPro, onChanged, onGoals }: {
+export function Plans({ today, sub, version, active = true, goalsAt, onAdd, onOpen, onPro, onChanged }: {
   today: string; sub: Subscription; version: number; active?: boolean;
-  /** открыть этот день (из «Целей»): t — чтобы повторный переход на тот же день тоже сработал */
-  at?: { day: string; t: number };
-  onAdd: (day: string | null, time?: string) => void; onOpen: (t: TaskFull) => void; onPro: (what: string) => void; onChanged: () => void; onGoals: () => void;
+  /** открыть цели (старая ссылка #goals, оплата «Цели и повторы»): t — чтобы повторный переход тоже сработал */
+  goalsAt?: { kind?: PeriodKind; t: number };
+  onAdd: (day: string | null, time?: string) => void; onOpen: (t: TaskFull) => void; onPro: (what: string) => void; onChanged: () => void;
 }) {
   const pro = can(sub, 'plans'), toast = useToast(), wide = useWide();
   const [view, setView] = useState<View>(() => { try { return localStorage.getItem(VIEW_KEY) === 'cal' ? 'cal' : 'paper'; } catch { return 'paper'; } });
@@ -50,7 +50,10 @@ export function Plans({ today, sub, version, active = true, at, onAdd, onOpen, o
   const [notes, setNotes] = useState<Note[]>([]), [dates, setDates] = useState<ImportantDate[]>([]), [habits, setHabits] = useState<Habit[]>([]), [archive, setArchive] = useState<Note[]>([]);
   const [series, setSeries] = useState<Array<{ id: string; title: string; time: string | null; text: string }>>([]);
   const [sheet, setSheet] = useState<PlanSheet>(null), [allDates, setAllDates] = useState(false);
-  useEffect(() => { if (at) setDay(at.day); }, [at?.t]); // eslint-disable-line react-hooks/exhaustive-deps
+  // полный вид целей вместо «Стены»/календаря; kind — с какого периода открыть
+  const [goals, setGoals] = useState<{ kind: PeriodKind; t: number } | null>(null);
+  const openGoals = (kind: PeriodKind = 'week') => { setGoals({ kind, t: Date.now() }); buzz(6); };
+  useEffect(() => { if (goalsAt) setGoals({ kind: goalsAt.kind ?? 'week', t: goalsAt.t }); }, [goalsAt?.t]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // «Создать» коротко светится, когда человек открывает «Планы»
   const [glow, setGlow] = useState(false), wasActive = useRef(false);
@@ -122,6 +125,7 @@ export function Plans({ today, sub, version, active = true, at, onAdd, onOpen, o
     const shownDates = allDates ? dates : dates.slice(0, 5);
     const blank = items !== null && !hasTasks && !hasLeft && !notes.length;
     return <>
+      <GoalsStrip today={today} sub={sub} version={v + version} onOpen={openGoals} onPro={onPro} />
       <div className="wk-bar" data-tour="plans-week">
         <button className="nav" onClick={() => setDay(addDays(day, -7))} aria-label="Прошлая неделя"><Icon name="chevL" /></button>
         <div className="wk" role="tablist">{week.map((d, i) => { const n = ofDay(d).filter(t => !t.parentId), dn = n.filter(t => t.done).length; return <button key={d} role="tab" aria-selected={d === day} className={`wk-d ${d === day ? 'on' : ''} ${d === today ? 'today' : ''} ${over === d ? 'drop' : ''}`} onClick={() => setDay(d)} {...drop(d)}>
@@ -129,18 +133,15 @@ export function Plans({ today, sub, version, active = true, at, onAdd, onOpen, o
         <button className="nav" onClick={() => setDay(addDays(day, 7))} aria-label="Следующая неделя"><Icon name="chev" /></button>
       </div>
       {day === today && overdue.length > 0 && <div className="overdue"><span><b>Просрочено {overdue.length}</b> · {overdue.slice(0, 2).map(t => t.title).join(', ')}{overdue.length > 2 ? '…' : ''}</span><button className="btn-accent" onClick={moveOverdue}>На сегодня</button></div>}
-      <div className="np-quick" data-tour="plans-add">
-        <TaskInput day={day} today={today} pro={pro} onPro={onPro} onMore={() => onAdd(day)} onShow={d => setDay(d)} onAdded={() => changed()} />
-      </div>
-      {blank && <p className="np-blank">Здесь соберутся задачи, привычки, заметки и важные даты. Начни с «Создать» — или впиши задачу строкой выше.</p>}
+      {blank && <p className="np-blank">Здесь соберутся задачи, привычки, заметки и важные даты. Начни с «Создать».</p>}
       <div className="np-wrap"><div className="np-cols" data-tour="plans-cols">
         {hasTasks && <div className="np-col np-tasks">
-          {top.length > 0 && <section className="np-sec day-panel" data-tour="plans-day" aria-labelledby="np-day">
-            <div className="np-h"><h2 id="np-day">{dayTitle(day, today)}</h2><small>{done} из {top.length}</small></div>
+          {top.length > 0 && <section className={`np-sec np-box day-panel ${day === today ? 'is-today' : ''}`} data-tour="plans-day" aria-labelledby="np-day">
+            <div className="np-h"><h2 id="np-day">{dayTitle(day, today)}</h2><small className={done === top.length ? 'all' : ''}>{done} из {top.length}</small></div>
             {items === null ? <div className="skel" style={{ height: 90 }} /> : <Tasks draggable tasks={list} onAddSub={addSub} onToggle={toggle} onOpen={id => openTask(id, list)} />}
           </section>}
-          {undatedTop > 0 && <section className={`np-sec ${over === 'none' ? 'drop' : ''}`} {...drop(null)} aria-labelledby="np-undated">
-            <div className="np-h"><h2 id="np-undated">Без даты</h2><small>{undatedTop} {plural(undatedTop, 'задача', 'задачи', 'задач')}</small></div>
+          {undatedTop > 0 && <section className={`np-sec np-box np-undated ${over === 'none' ? 'drop' : ''}`} {...drop(null)} aria-labelledby="np-undated">
+            <div className="np-h"><h2 id="np-undated"><Icon name="clock" />Без даты</h2><small>{undatedTop} {plural(undatedTop, 'задача', 'задачи', 'задач')}</small></div>
             <Tasks draggable tasks={undated} onAddSub={addSub} onToggle={toggle} onOpen={id => openTask(id, undated)} />
           </section>}
           {series.length > 0 && <details className="np-sec np-series">
@@ -194,20 +195,21 @@ export function Plans({ today, sub, version, active = true, at, onAdd, onOpen, o
   // строка-молния: важная дата в выбранный день
   const flash = dates.filter(x => x.next === day);
   const dt = parseDay(day);
-  return <div className={`day plans-page np ${view === 'cal' ? 'np-cal' : ''}`}>
+  return <div className={`day plans-page np ${view === 'cal' ? 'np-cal' : ''} ${goals ? 'np-goalsview' : ''}`}>
     <header className="dayhead np-mast">
-      <div className="daytitle"><span>{cap(WDF[dt.getUTCDay()]!)}, {dt.getUTCDate()} {MONG[dt.getUTCMonth()]} {dt.getUTCFullYear()}</span><b>Планы</b></div>
+      <div className="daytitle"><span>{cap(WDF[dt.getUTCDay()]!)}, {dt.getUTCDate()} {MONG[dt.getUTCMonth()]}<i className="np-y"> {dt.getUTCFullYear()}</i></span><b>Планы</b></div>
       <div className="np-tools">
         <div className="seg-tabs np-view" role="tablist" aria-label="Вид" data-tour="plans-view">
-          {([['paper', 'columns', 'Газета'], ['cal', 'calendar', 'Календарь']] as const).map(([k, ic, n]) => <button key={k} role="tab" aria-selected={view === k} className={view === k ? 'on' : ''} onClick={() => pickView(k)}><Icon name={ic} />{n}</button>)}
+          {([['paper', 'wall', 'Стена'], ['cal', 'calendar', 'Календарь']] as const).map(([k, ic, n]) => <button key={k} role="tab" aria-selected={!goals && view === k} className={!goals && view === k ? 'on' : ''} onClick={() => { setGoals(null); pickView(k); }}><Glyph name={ic} />{n}</button>)}
         </div>
-        <button className="np-goals" onClick={onGoals} title="Цели на неделю, месяц, квартал и год"><Icon name="flag" /><span>Цели</span></button>
+        <button className={`np-goals ${goals ? 'on' : ''}`} onClick={() => goals ? setGoals(null) : openGoals()} aria-pressed={!!goals} title="Цели на неделю, месяц, квартал и год" data-tour="plans-goalsbtn"><Glyph name="goal" /><span>Цели</span></button>
       </div>
-      <button className={`np-create ${glow ? 'glow' : ''}`} onClick={() => setSheet({ kind: 'create' })} data-tour="plans-create" aria-haspopup="dialog"><Icon name="plus" />Создать</button>
-      <HelpButton tour="plans" />
+      <button className={`np-create ${glow ? 'glow' : ''}`} onClick={() => setSheet({ kind: 'create' })} data-tour="plans-create" aria-haspopup="dialog"><span className="np-plus"><Icon name="plus" /></span>Создать</button>
+      <HelpButton tour={goals ? 'goals' : 'plans'} />
     </header>
-    {flash.length > 0 && <p className="np-flash" role="note"><Icon name="gift" />{flash.map(x => `${x.title}${x.years ? ` · исполняется ${x.years}` : ''}`).join(' · ')}</p>}
-    {view === 'cal' ? cal() : paper()}
+    {flash.length > 0 && !goals && <p className="np-flash" role="note"><Glyph name="date" />{flash.map(x => `${x.title}${x.years ? ` · исполняется ${x.years}` : ''}`).join(' · ')}</p>}
+    {goals ? <Goals today={today} sub={sub} version={v + version} start={goals} onPro={onPro} onBack={() => setGoals(null)} onChanged={changed}
+      onOpenDay={d => { setDay(d); setGoals(null); if (view === 'cal') pickView('paper'); }} /> : view === 'cal' ? cal() : paper()}
     <Sheet open={!!sheet} onClose={() => setSheet(null)} title={sheet ? (sheet.kind === 'habit' && sheet.habit ? sheet.habit.title : sheet.kind === 'date' && sheet.date ? 'Важная дата' : sheet.kind === 'note' && sheet.note ? 'Заметка' : SHEET_TITLE[sheet.kind] ?? '') : ''}>
       {sheet?.kind === 'create' && <CreateMenu onPick={pick} />}
       {sheet?.kind === 'habit' && <HabitForm key={sheet.habit?.id ?? 'new'} habit={sheet.habit} today={today} onDone={formDone} />}
