@@ -145,3 +145,8 @@ export async function reorder(db: Tx, userId: string, ids: string[]) {
   const all = [...ids, ...rest];
   for (const [i, id] of all.entries()) await db.update(habits).set({ sort: i }).where(and(eq(habits.userId, userId), eq(habits.id, id), sql`${habits.sort} <> ${i}`));
 }
+
+/** для помощника ввода: свои привычки (без архива) — «отметь медитацию» найдёт «Медитацию» */
+export async function habitHints(db: Tx, userId: string) {
+  return { habits: await db.select({ id: habits.id, title: habits.title }).from(habits).where(and(eq(habits.userId, userId), isNull(habits.archivedAt))).orderBy(asc(habits.sort)).limit(100) };
+}

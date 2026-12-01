@@ -12,6 +12,7 @@ import { useMoneyHidden } from '../lib/money';
 import { buzz } from '../lib/motion';
 import { Bars, Donut, human } from '../components/Charts';
 import { Icon } from '../components/Icon';
+import { appendText, MicButton } from '../components/Mic';
 import { HelpButton } from '../components/HelpButton';
 import { Arc } from '../components/Ring';
 import { Sheet } from '../components/Sheet';
@@ -75,7 +76,8 @@ function EntryForm({ day, cur, entry, cats, hidden, onNewCat, onDone }: { day: s
     <div className={`m-amount ${kind}`}><span className="m-sign">{kind === 'in' ? '+' : '−'}</span><input inputMode="decimal" autoComplete="off" required placeholder="0" value={v.amount} onChange={e => setV({ ...v, amount: e.target.value })} aria-label="Сумма" /><span className="m-cur">{cur}</span></div>
     {v.amount.includes('+') && total > 0 && <p className="card-note">= {money(total, cur)}</p>}
     <CatPicker cats={list} value={cat} onChange={k => setV({ ...v, category: k })} onNew={entry ? undefined : () => onNewCat(kind)} />
-    <div className="grid2"><input className="in" maxLength={80} placeholder="Заметка: что купил, где" aria-label="Заметка" value={v.note} onChange={e => setV({ ...v, note: e.target.value })} /><input className="in" type="time" value={v.time} onChange={e => setV({ ...v, time: e.target.value })} aria-label="Время" /></div>
+    <div className="grid2"><span className="with-mic"><input className="in" maxLength={80} placeholder="Заметка: что купил, где" aria-label="Заметка" value={v.note} onChange={e => setV({ ...v, note: e.target.value })} />
+      <MicButton context="expense" label="Надиктовать заметку" onText={t => setV(x => ({ ...x, note: appendText(x.note, t).slice(0, 80) }))} /></span><input className="in" type="time" value={v.time} onChange={e => setV({ ...v, time: e.target.value })} aria-label="Время" /></div>
     <button className={`primary ${kind === 'in' ? 'in' : ''}`}><Icon name="plus" />{entry ? 'Сохранить' : kind === 'in' ? 'Добавить доход' : 'Добавить расход'}</button>
   </form>;
 }
@@ -110,6 +112,7 @@ function CatEditor({ cat, kind, icons, colors, onDone }: { cat: Cat | null; kind
     <div className="fld"><span><label htmlFor="bc-name">Название</label></span>
       <div className="bc-name"><input id="bc-name" className="in" maxLength={30} required autoFocus={!cat} placeholder={kind === 'in' ? 'например, Кэшбэк' : 'например, Коммуналка'} value={v.name}
         onChange={e => { const name = e.target.value; setV(touched ? { ...v, name } : { name, icon: '', color: '' }); setHint(''); }} />
+        <MicButton context="expense" label="Надиктовать название" onText={t => { const name = t.replace(/[.!?]+$/, '').slice(0, 30); setV(touched ? { ...v, name } : { name, icon: '', color: '' }); setHint(''); }} />
         <button type="button" className="btn-accent" onClick={suggest} disabled={busy} aria-busy={busy}><Icon name="star" />{busy ? 'Подбираю…' : 'Подобрать'}</button></div>
       {hint && <small className="bc-hint" role="status">{hint}</small>}</div>
     <div className="fld"><span id="bc-icons">Значок</span><div className="bc-icons" role="radiogroup" aria-labelledby="bc-icons">{icons.map(i => <button type="button" key={i} role="radio" aria-checked={icon === i} aria-label={i} className={icon === i ? 'on' : ''} onClick={() => { setV({ ...v, icon: i, color }); setTouched(true); }}>{i}</button>)}</div></div>

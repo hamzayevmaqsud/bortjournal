@@ -23,7 +23,7 @@ import { InstallHelp, More, SettingsForm } from './screens/More';
 import { Plans } from './screens/Plans';
 import { takeAuthResult } from './lib/oauth';
 import { Reminders } from './components/Reminders';
-import { VoiceCapture } from './components/Voice';
+import { AssistCapture } from './components/Assist';
 import { AiConsent } from './components/AiConsent';
 import { FeedbackForm } from './components/Feedback';
 import { WhatsNew, shouldShowWhatsNew } from './components/WhatsNew';
@@ -41,6 +41,7 @@ import { applyTheme, type Theme } from './lib/theme';
 // стили отложенных экранов — в общем файле и на прежнем месте каскада (до app.css), чтобы ничего не сдвинулось
 import './styles/onboarding.css';
 import './styles/stats2.css';
+import './styles/assist.css';
 
 // тяжёлые экраны и листы — отдельными кусками: стартовый JS — только «Сегодня», «Планы», «Еда», «Ещё»
 const Login = lazy(() => import('./screens/Login').then(m => ({ default: m.Login })));
@@ -84,7 +85,7 @@ type SheetState =
   | { kind: 'steps' } | { kind: 'weight' } | { kind: 'task'; day: string | null; time?: string; task?: TaskFull }
   | { kind: 'paywall'; focus?: string } | { kind: 'settings' } | { kind: 'install' } | { kind: 'reminders' } | { kind: 'voice' } | { kind: 'aiConsent'; then?: SheetState } | { kind: 'feedback' } | { kind: 'whatsnew' }
   | { kind: 'search'; at?: string; day?: string } | { kind: 'ai'; at?: string; mode: 'photo' | 'text'; day?: string } | { kind: 'draft'; id: string } | { kind: 'week'; end?: string } | { kind: 'looks' } | { kind: 'levelup'; state: LookState };
-const TITLES: Record<string, string> = { looks: 'Внешний вид', levelup: 'Новый уровень!', whatsnew: 'Что нового', add: 'Записать', meal: 'Приём пищи', drink: 'Напиток', steps: 'Шаги за день', weight: 'Вес', task: 'Задача', paywall: '', settings: 'Профиль и нормы', install: 'На экран «Домой»', reminders: 'Напоминания', voice: 'Записать голосом', aiConsent: 'ИИ-помощник', feedback: 'Написать разработчику', search: 'Поиск еды', ai: 'Еда по фото или описанию', draft: 'Проверь приём пищи', week: 'Итог недели' };
+const TITLES: Record<string, string> = { looks: 'Внешний вид', levelup: 'Новый уровень!', whatsnew: 'Что нового', add: 'Записать', meal: 'Приём пищи', drink: 'Напиток', steps: 'Шаги за день', weight: 'Вес', task: 'Задача', paywall: '', settings: 'Профиль и нормы', install: 'На экран «Домой»', reminders: 'Напоминания', voice: 'Скажи — Lumi запишет', aiConsent: 'ИИ-помощник', feedback: 'Написать разработчику', search: 'Поиск еды', ai: 'Еда по фото или описанию', draft: 'Проверь приём пищи', week: 'Итог недели' };
 
 export function App() {
   const toast = useToast(), wide = useWide();
@@ -561,7 +562,7 @@ export function App() {
           <button className="bigt" style={{ background: 'var(--fill-orange)' }} onClick={() => open({ kind: 'meal', at: sheet.at })}><span className="chip-ic"><Icon name="food" /></span><b>Приём пищи</b><small>калории и БЖУ вручную</small></button>
           <button className="bigt" style={{ background: 'var(--navy)' }} onClick={() => pro('Фото и описание еды', sheet.at)}><span className="chip-ic"><Icon name="camera" /></span><b>Фото еды</b><small>калории посчитает ИИ</small>{!can(sub, 'food') && <span className="lock">PRO</span>}</button>
         </div>
-        <button className="voice-row" onClick={() => open({ kind: 'voice' })}><span className="chip-ic" style={{ ['--c' as string]: 'var(--orange)' }}><Icon name="mic" /></span><span className="mid"><b>Голосом</b><small>задача с напоминанием или заметка — скажи, ИИ разберёт</small></span><Icon name="chev" className="ic chev" /></button>
+        <button className="voice-row" onClick={() => open({ kind: 'voice' })}><span className="chip-ic" style={{ ['--c' as string]: 'var(--orange)' }}><Icon name="mic" /></span><span className="mid"><b>Скажи — Lumi запишет</b><small>еда, вода, шаги, задачи, траты — голосом или фразой, сначала покажу</small></span><Icon name="chev" className="ic chev" /></button>
         <div className="water">
           <span className="chip-ic" style={{ ['--c' as string]: 'var(--water)' }}><Icon name="drop" /></span>
           <span className="mid"><b>Вода</b><small>{fmt1((foodPart?.waterMl ?? 0) / 1000)} из {fmt1((foodPart?.norm.water ?? 2000) / 1000)} л</small></span>
@@ -591,7 +592,7 @@ export function App() {
       {sheet.kind === 'looks' && <Looks onSaved={look => setMe(m => m && m.profile ? { ...m, profile: { ...m.profile, settings: { ...m.profile.settings, look } } } : m)} />}
       {sheet.kind === 'levelup' && <LevelUp state={sheet.state} onDone={close} />}
       {sheet.kind === 'week' && <Wait><WeekRecap end={sheet.end} /></Wait>}
-      {sheet.kind === 'voice' && <VoiceCapture onDone={() => { setVersion(v => v + 1); if (day) loadDay(day); }} />}
+      {sheet.kind === 'voice' && <AssistCapture day={day ?? today ?? ''} today={today ?? day ?? ''} onDone={() => { setVersion(v => v + 1); if (day) loadDay(day); }} />}
       {sheet.kind === 'search' && day && <Wait><FoodSearch day={sheet.day ?? day} time={sheet.at} onDone={done} /></Wait>}
       {sheet.kind === 'ai' && day && <Wait><FoodAi key={sheet.mode} day={sheet.day ?? day} time={sheet.at} mode={sheet.mode} onDone={done} /></Wait>}
       {sheet.kind === 'draft' && day && <Wait><FoodAi key={sheet.id} day={day} mode="photo" draftId={sheet.id} onDone={done} /></Wait>}

@@ -5,10 +5,13 @@
 import { useEffect, useState } from 'react';
 import { DRINKS, PERIOD_NAMES, REPEAT_KINDS, REPEAT_NAMES, WD_ORDER, type RepeatKind } from '@bortjournal/core';
 import { api, ApiError, type Drink, type Goal, type Meal, type TaskFull } from '../lib/api';
+import { localDay, runAction, type Suggestion } from '../lib/assist';
 import { fmt } from '../lib/format';
 import { buzz } from '../lib/motion';
 import { useToast } from './Toasts';
 import { Icon } from './Icon';
+import { Review } from './Assist';
+import { appendText, MicButton } from './Mic';
 
 const SLOTS: Array<[string, string]> = [['breakfast', 'Завтрак'], ['lunch', 'Обед'], ['dinner', 'Ужин'], ['snack', 'Перекус']];
 const guessSlot = (t: string) => { const h = +t.slice(0, 2); return h >= 5 && h < 11 ? 'breakfast' : h >= 11 && h < 16 ? 'lunch' : h >= 18 && h < 22 ? 'dinner' : 'snack'; };
@@ -128,8 +131,20 @@ export function TaskForm({ day, time, task, plans = false, onDone }: { day: stri
   const [subTitle, setSubTitle] = useState('');
   const addSub = () => { const t = subTitle.trim(); if (!t || !task) return; void run(() => api('/api/plans/tasks', { method: 'POST', body: { title: t, parentId: task.id } }), 'Подзадача добавлена'); };
   const goalName = (g: Goal) => `${PERIOD_NAMES[g.period]}: ${g.title}`;
+  // предложение помощника: поправить поля формы или записать другим видом (заметка, привычка, дата)
+  const today = localDay();
+  const apply = (s: Suggestion) => {
+    if (s.kind === 'title') setV(x => ({ ...x, title: s.title }));
+    else if (s.kind === 'when') setV(x => ({ ...x, title: s.title, day: s.day ?? x.day ?? today, time: s.time ?? x.time }));
+    else if (s.kind === 'minutes') setV(x => ({ ...x, title: s.title, minutes: String(s.minutes) }));
+    else if (s.kind === 'repeat') { setV(x => ({ ...x, title: s.title, day: x.day ?? today, time: s.time ?? x.time })); setRep({ kind: s.rule.kind, days: s.rule.days ?? [] }); }
+    else if (s.kind === 'list') { setV(x => ({ ...x, title: s.title })); setSubs(s.items); }
+    else return run(async () => { for (const a of s.kind === 'as' ? [s.action] : s.actions) await runAction(a, today); }, 'Записано');
+  };
   return <form className="form" onSubmit={e => { e.preventDefault(); if (rep.kind === 'days' && !rep.days.length) return; submit(); }}>
-    <input id="task-title" className="in" value={v.title} onChange={e => setV(x => ({ ...x, title: e.target.value }))} placeholder="Что нужно сделать?" required autoComplete="off" />
+    <div className="with-mic"><input id="task-title" className="in" value={v.title} onChange={e => setV(x => ({ ...x, title: e.target.value }))} placeholder="Что нужно сделать?" required autoComplete="off" />
+      <MicButton context="task" label="Надиктовать задачу" onText={t => setV(x => ({ ...x, title: appendText(x.title, t) }))} /></div>
+    {!task && <Review text={v.title} context="task" today={today} onApply={apply} skip={plans ? [] : ['repeat']} />}
     <div className="chips">{days.map((d, k) => <button type="button" key={d} className={`chip ${v.day === d ? 'on' : ''}`} onClick={() => setV(x => ({ ...x, day: d }))}>{k === 0 ? 'Сегодня' : k === 1 ? 'Завтра' : `${WDS[new Date(d + 'T12:00').getDay()]} ${+d.slice(8)}`}</button>)}
       {!rep.kind && <button type="button" className={`chip ${!v.day ? 'on' : ''}`} onClick={() => setV(x => ({ ...x, day: null, time: '' }))}>Без даты</button>}</div>
     <div className="grid2">
@@ -144,7 +159,8 @@ export function TaskForm({ day, time, task, plans = false, onDone }: { day: stri
       {rep.kind === 'days' && !rep.days.length && <small className="form-err">Выбери дни недели</small>}
       {series && <small className="hint" style={{ textAlign: 'left' }}>Название, время, длительность, важность, описание и повтор меняются у всех будущих задач этой серии. Цель — только у этой.</small>}
     </div>}
-    <label className="fld"><span>Описание</span><textarea className="in" rows={2} value={v.note} onChange={e => setV(x => ({ ...x, note: e.target.value }))} placeholder="Детали, ссылки" /></label>
+    <label className="fld"><span>Описание</span><span className="with-mic"><textarea className="in" rows={2} value={v.note} onChange={e => setV(x => ({ ...x, note: e.target.value }))} placeholder="Детали, ссылки" />
+      <MicButton context="note" label="Надиктовать описание" onText={t => setV(x => ({ ...x, note: appendText(x.note, t, true) }))} /></span></label>
     {/* шаги новой задачи — сразу в форме (у повтора подзадач нет: они у каждой задачи свои) */}
     {!task && !rep.kind && <div className="fld"><span>Подзадачи</span>
       {subs.map((x, i) => <div key={i} className="sub-form task-sub"><input className="in" value={x} autoFocus={i === subs.length - 1 && !x} onChange={e => setSubs(s => s.map((y, j) => j === i ? e.target.value : y))} placeholder={`Шаг ${i + 1}`} aria-label={`Подзадача ${i + 1}`} autoComplete="off"

@@ -7,6 +7,7 @@ import { api, ApiError, draftPending, type FoodDraft } from '../lib/api';
 import { fmt, fmt1 } from '../lib/format';
 import { buzz } from '../lib/motion';
 import { Icon } from './Icon';
+import { appendText, MicButton } from './Mic';
 import { useToast } from './Toasts';
 
 const nowHm = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -183,10 +184,12 @@ export function FoodAi({ day, time, mode: start, draftId, onDone }: { day: strin
         : <div className="ai-pick"><Icon name="camera" /><b>Фото тарелки</b><small>целиком, сверху или под углом</small></div>}
       <div className="ai-src"><button type="button" className="ghost" onClick={() => cam.current?.click()} disabled={loading}><Icon name="camera" />{photo ? 'Переснять' : 'Камера'}</button>
         <button type="button" className="ghost" onClick={() => file.current?.click()} disabled={loading}><Icon name="image" />{photo ? 'Другое из галереи' : 'Из галереи'}</button></div>
-      <label className="fld"><span>Подпись (по желанию)</span><textarea className="in" rows={2} value={note} onChange={e => setNote(e.target.value)} placeholder="Например: гречка 200 г, куриная грудка, соус сметанный" disabled={loading} /></label>
+      <label className="fld"><span>Подпись (по желанию)</span><span className="with-mic"><textarea className="in" rows={2} value={note} onChange={e => setNote(e.target.value)} placeholder="Например: гречка 200 г, куриная грудка, соус сметанный" disabled={loading} />
+        <MicButton context="food" label="Надиктовать подпись" onText={t => setNote(x => appendText(x, t))} /></span></label>
       <div className="fld"><span>Что лежит рядом для масштаба</span><div className="chips">{SCALES.map(([k, n]) => <button type="button" key={k} className={`chip ${scale === k ? 'on' : ''}`} onClick={() => setScale(k)} disabled={loading}>{n}</button>)}</div></div>
     </> : <>
-      <label className="fld"><span>Что съел</span><textarea className="in" rows={4} value={note} onChange={e => setNote(e.target.value)} placeholder="Например: гречка 200 г, куриная грудка 150 г, огурец, чай с сахаром" autoFocus disabled={loading} /></label>
+      <label className="fld"><span>Что съел</span><span className="with-mic"><textarea className="in" rows={4} value={note} onChange={e => setNote(e.target.value)} placeholder="Например: гречка 200 г, куриная грудка 150 г, огурец, чай с сахаром" autoFocus disabled={loading} />
+        <MicButton context="food" label="Надиктовать, что съел" onText={t => setNote(x => appendText(x, t))} /></span></label>
       <p className="hint" style={{ textAlign: 'left', margin: 0 }}>Пиши как удобно, через запятую. Укажешь граммы — посчитает точнее, не укажешь — возьмёт обычную порцию.</p>
     </>}
     {err && <p className="form-err">{err}</p>}

@@ -34,6 +34,10 @@ export async function ensureCats(db: Tx, userId: string, full = false) {
   })).onConflictDoNothing();
 }
 
+/** для помощника ввода: категории человека без архивных — «потратил на продукты» попадёт в его «Продукты» */
+export async function catHints(db: Tx, userId: string) {
+  return { categories: (await catsOf(db, userId)).filter(c => !c.archivedAt).map(c => ({ key: c.key, name: c.name, kind: c.kind as 'in' | 'out' })) };
+}
 export async function catsOf(db: Tx, userId: string) {
   await ensureCats(db, userId);
   return db.select().from(budgetCategories).where(eq(budgetCategories.userId, userId)).orderBy(asc(budgetCategories.sort), asc(budgetCategories.createdAt));
