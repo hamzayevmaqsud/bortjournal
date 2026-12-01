@@ -30,11 +30,17 @@
 @keyframes hb-pop{0%{transform:scale(.85)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
 
 /* значок: мягкая плашка цвета привычки, линия, фото или старый эмодзи */
-.hb-mark{flex:none;display:grid;place-items:center;border-radius:9px;background:color-mix(in srgb,var(--c) 13%,var(--card));color:var(--c);overflow:hidden;font:600 13px/1 var(--display)}
-.hb-mark .ic{width:62%;height:62%;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+/* значки (Glyph): линия одной толщины на любом размере, под ней лёгкая заливка того же цвета */
+.gl{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:var(--gsw,1.7px);stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.gl *{vector-effect:non-scaling-stroke}
+.gl .gt *{fill:currentColor;fill-opacity:.17;stroke:none}
+.hb-mark{flex:none;display:grid;place-items:center;border-radius:30%;background:color-mix(in srgb,var(--c) 12%,var(--card));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 22%,transparent);color:var(--c);overflow:hidden;font:700 13px/1 var(--display)}
+.hb-mark .gl{width:68%;height:68%;--gsw:1.6px}
+.hb-mark .ic{width:60%;height:60%;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .hb-mark img{width:100%;height:100%;object-fit:cover;display:block}
-.hb-mark.photo{background:var(--track)}
-.hb-emo{font-size:15px;line-height:1}
+.hb-mark.photo{background:var(--track);box-shadow:none}
+/* старые эмодзи — по центру плашки, чуть мягче по цвету, чтобы не спорили с линиями */
+.hb-emo{font-size:15px;line-height:1;filter:saturate(.85)}
 
 .hb-mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .hb-title{font-size:15px;font-weight:600;color:var(--text);line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:color .2s;text-align:left}

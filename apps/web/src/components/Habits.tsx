@@ -10,6 +10,7 @@ import { api, fromCache, type Habit, type HabitsDay } from '../lib/api';
 import { plural } from '../lib/format';
 import { buzz } from '../lib/motion';
 import { Icon } from './Icon';
+import { Glyph, hasGlyph } from './Glyph';
 import { useLook } from '../lib/look';
 import { useToast } from './Toasts';
 import '../styles/habits.css';
@@ -33,7 +34,8 @@ export const plannedOn = (h: Pick<Habit, 'days' | 'startOn'>, day: string) => (!
 /** значок привычки: своё фото, линия из набора (ic:имя) или старый эмодзи; без значка — первая буква */
 export function HabitMark({ h, size = 30 }: { h: Pick<Habit, 'icon' | 'photo' | 'title' | 'color'>; size?: number }) {
   return <span className={`hb-mark ${h.photo ? 'photo' : ''}`} style={{ ['--c' as string]: habitColor(h), width: size, height: size }} aria-hidden="true">
-    {h.photo ? <img src={h.photo} alt="" loading="lazy" /> : h.icon?.startsWith('ic:') ? <Icon name={h.icon.slice(3)} /> : h.icon ? <span className="hb-emo">{h.icon}</span> : <b>{[...h.title][0]?.toUpperCase()}</b>}
+    {h.photo ? <img src={h.photo} alt="" loading="lazy" /> : h.icon?.startsWith('ic:') ? (hasGlyph(h.icon.slice(3)) ? <Glyph name={h.icon.slice(3)} /> : <Icon name={h.icon.slice(3)} />)
+      : h.icon ? <span className="hb-emo" style={{ fontSize: Math.round(size * .52) }}>{h.icon}</span> : <b style={{ fontSize: Math.round(size * .44) }}>{[...h.title][0]?.toUpperCase()}</b>}
   </span>;
 }
 

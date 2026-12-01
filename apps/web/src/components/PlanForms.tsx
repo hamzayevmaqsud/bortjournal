@@ -11,19 +11,20 @@ import { buzz } from '../lib/motion';
 import { MinutesField } from './Forms';
 import { HabitMark } from './Habits';
 import { Icon } from './Icon';
+import { Glyph, GLYPH_NAMES, HABIT_GLYPHS } from './Glyph';
 import { useToast } from './Toasts';
 
 export type CreateKind = 'habit' | 'task' | 'note' | 'date';
 const KINDS: Array<[CreateKind, string, string, string, string]> = [
-  ['habit', 'Привычка', 'повторяется по дням недели, растёт серия', 'repeat', 'var(--gym)'],
-  ['task', 'Задача', 'дата, время, длительность, подзадачи', 'task', 'var(--orange)'],
-  ['note', 'Заметка', 'стикер: висит каждый день до срока', 'note', 'var(--quiz)'],
-  ['date', 'Важная дата', 'день рождения, годовщина — каждый год', 'gift', 'var(--water)'],
+  ['habit', 'Привычка', 'по дням недели, растёт серия', 'habit', 'var(--gym)'],
+  ['task', 'Задача', 'дата, время, длительность', 'task', 'var(--orange)'],
+  ['note', 'Заметка', 'стикер на каждый день до срока', 'note', 'var(--quiz)'],
+  ['date', 'Важная дата', 'день рождения, годовщина', 'date', 'var(--water)'],
 ];
-/** выбор, что создать: четыре крупные плитки, стрелки и Enter работают как у обычных кнопок */
+/** выбор, что создать: четыре плитки 2×2, стрелки и Enter работают как у обычных кнопок */
 export function CreateMenu({ onPick }: { onPick: (k: CreateKind) => void }) {
   return <div className="cr-menu" role="list">{KINDS.map(([k, n, hint, ic, c], i) => <button key={k} role="listitem" className="cr-tile" autoFocus={i === 0} style={{ ['--c' as string]: c }} onClick={() => { buzz(6); onPick(k); }}>
-    <span className="cr-ic"><Icon name={ic} /></span><span className="mid"><b>{n}</b><small>{hint}</small></span><Icon name="chev" className="ic chev" /></button>)}</div>;
+    <span className="cr-ic"><Glyph name={ic} /></span><span className="mid"><b>{n}</b><small>{hint}</small></span><Icon name="plus" className="ic cr-plus" /></button>)}</div>;
 }
 
 function useRun(onDone: () => void) {
@@ -39,7 +40,7 @@ function useRun(onDone: () => void) {
 
 const WD = [[1, 'пн'], [2, 'вт'], [3, 'ср'], [4, 'чт'], [5, 'пт'], [6, 'сб'], [0, 'вс']] as const;
 export const HABIT_COLORS: Array<[string, string]> = [['orange', 'Терракота'], ['quiz', 'Горчица'], ['gym', 'Хвоя'], ['money', 'Изумруд'], ['steps', 'Бирюза'], ['water', 'Синий'], ['study', 'Графит'], ['books', 'Орех']];
-export const HABIT_ICONS = ['drop', 'steps', 'gym', 'books', 'study', 'food', 'cup', 'pill', 'bed', 'moon', 'sun', 'heart', 'leaf', 'pen', 'flame', 'target', 'money', 'star'];
+export const HABIT_ICONS = HABIT_GLYPHS;
 
 /** квадратное фото 256 px в JPEG — как обложки книг, только с обрезкой по центру */
 async function squareJpeg(file: File) {
@@ -88,8 +89,8 @@ export function HabitForm({ habit, today, onDone }: { habit?: Habit; today: stri
       className={`sw ${v.color === k ? 'on' : ''}`} style={{ ['--c' as string]: `var(--${k})` }} onClick={() => setV(x => ({ ...x, color: k }))} />)}</div></div>
     <div className="fld"><span>Значок</span>
       <div className="ic-grid" role="radiogroup" aria-label="Значок привычки">
-        {HABIT_ICONS.map(n => { const on = !shown && v.icon === `ic:${n}`; return <button type="button" key={n} role="radio" aria-checked={on} aria-label={n} className={`ic-opt ${on ? 'on' : ''}`} style={{ ['--c' as string]: `var(--${v.color})` }}
-          onClick={() => { setV(x => ({ ...x, icon: `ic:${n}` })); if (shown) setPhoto(null); }}><Icon name={n} /></button>; })}
+        {HABIT_ICONS.map(n => { const on = !shown && v.icon === `ic:${n}`; return <button type="button" key={n} role="radio" aria-checked={on} aria-label={GLYPH_NAMES[n] ?? n} title={GLYPH_NAMES[n]} className={`ic-opt ${on ? 'on' : ''}`} style={{ ['--c' as string]: `var(--${v.color})` }}
+          onClick={() => { setV(x => ({ ...x, icon: `ic:${n}` })); if (shown) setPhoto(null); }}><Glyph name={n} /></button>; })}
         <button type="button" className={`ic-opt ic-photo ${shown ? 'on' : ''}`} onClick={() => file.current?.click()} aria-label={shown ? 'Заменить своё фото' : 'Своё фото'} title="Своё фото">
           {shown ? <img src={shown} alt="" /> : <Icon name="camera" />}</button>
       </div>
