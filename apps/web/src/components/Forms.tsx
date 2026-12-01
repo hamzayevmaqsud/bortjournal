@@ -29,7 +29,9 @@ function useSubmit(onDone: () => void) {
 }
 
 export function MealForm({ day, time, meal, onDone }: { day: string; time?: string; meal?: Meal; onDone: () => void }) {
-  const [v, setV] = useState({ name: meal?.name ?? '', kcal: meal ? String(meal.kcal) : '', protein: meal ? String(meal.protein) : '', fat: meal ? String(meal.fat) : '', carbs: meal ? String(meal.carbs) : '', time: meal?.time ?? time ?? nowHm(), slot: meal?.slot ?? '' });
+  // записано только калориями — БЖУ пустые, а не «0»
+  const mac = meal && (meal.protein || meal.fat || meal.carbs || !meal.kcal) ? meal : null;
+  const [v, setV] = useState({ name: meal?.name ?? '', kcal: meal ? String(meal.kcal) : '', protein: mac ? String(mac.protein) : '', fat: mac ? String(mac.fat) : '', carbs: mac ? String(mac.carbs) : '', time: meal?.time ?? time ?? nowHm(), slot: meal?.slot ?? '' });
   const [mine, setMine] = useState<Array<{ name: string; kcal: number; protein: number; fat: number; carbs: number; uses: number }>>([]);
   const { busy, run } = useSubmit(onDone);
   useEffect(() => { const id = setTimeout(() => api<{ items: typeof mine }>(`/api/food/mine?q=${encodeURIComponent(v.name.trim())}`).then(r => setMine(r.items), () => {}), 200); return () => clearTimeout(id); }, [v.name]);

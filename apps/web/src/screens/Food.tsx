@@ -46,6 +46,8 @@ function MacroRing({ v, n, size, sw, kcalPct }: { v: Record<string, number>; n: 
   </span>;
 }
 /** нормы БЖУ: из настроек, а если не заданы — как на сервере: 25% белки, 28% жиры, остальное углеводы */
+/** записано только калориями (БЖУ не указали): в базе нули, показываем «—», а не «Б 0 · Ж 0 · У 0» */
+export const noMacros = (m: { kcal: number; protein: number; fat: number; carbs: number }) => m.kcal > 0 && !m.protein && !m.fat && !m.carbs;
 const macroNorm = (n: { kcal: number; protein: number; fat: number; carbs: number }) => {
   const protein = n.protein || Math.round(n.kcal * 0.25 / 4), fat = n.fat || Math.round(n.kcal * 0.28 / 9);
   return { protein, fat, carbs: n.carbs || Math.max(0, Math.round((n.kcal - protein * 4 - fat * 9) / 4)) };
@@ -143,6 +145,7 @@ function DayView({ day, today, sub, version, wide, extra, onAddDrink, onMeal, on
               <span className={`fmac-r ${r > 1.15 ? 'over' : ''}`}>{!v ? '—' : rest > 0.5 ? `ещё ${fmt(rest)} г` : rest < -0.5 ? `+${fmt(-rest)} г` : 'ровно'}</span>
             </li>; })}</ul>
       </div>
+      {meals.some(noMacros) && <p className="fminis-est">{(n => `${n} ${plural(n, 'запись', 'записи', 'записей')} без БЖУ — в белках, жирах и углеводах не учтены`)(meals.filter(noMacros).length)}</p>}
       <div className="fminis">
         <Mini name="Вода" color="var(--c-water)" v={t.waterMl / 1000} norm={norm.water / 1000} unit="л" f={fmt1} verdict={judgeWater(t.waterMl, norm.water, live)} />
         {xt && nn ? <>
@@ -160,7 +163,7 @@ function DayView({ day, today, sub, version, wide, extra, onAddDrink, onMeal, on
         <div className="slot-head"><b>{name}</b><span className="slot-kcal">{fmt(items.reduce((a, m) => a + m.kcal, 0))} ккал</span></div>
         <div className="list">{items.map(m => <div className="item" key={m.id}>
           <span className="item-time">{m.time ?? ''}</span>
-          <button className="item-main" onClick={() => onMeal(m)}><b>{m.name}</b><small>Б {fmt1(m.protein)} · Ж {fmt1(m.fat)} · У {fmt1(m.carbs)}{m.source === 'photo' ? ' · по фото' : m.source === 'text' ? ' · по описанию' : ''}</small></button>
+          <button className="item-main" onClick={() => onMeal(m)}><b>{m.name}</b><small>{noMacros(m) ? 'Б — · Ж — · У —' : `Б ${fmt1(m.protein)} · Ж ${fmt1(m.fat)} · У ${fmt1(m.carbs)}`}{m.source === 'photo' ? ' · по фото' : m.source === 'text' ? ' · по описанию' : ''}</small></button>
           <span className="item-k"><b>{fmt(m.kcal)}</b><small>ккал</small></span>
           <button className="ico" onClick={() => onMeal(m)} aria-label="Изменить"><Icon name="edit" /></button>
           <button className="ico del" onClick={() => remove(m.id, m.name)} aria-label="Удалить">×</button>
