@@ -56,3 +56,8 @@
 .rec-list li.ended{opacity:.55}
 .rec-add{align-self:flex-start}
 @media (max-width:520px){.rec-due li .rec-ask{order:3}.rec-due li .rec-btns{order:4;margin-left:auto}.bc-row-btns{grid-template-columns:1fr}}
+.rec-card .card-head h2{white-space:normal;min-width:0}
+.rec-total{flex:none;white-space:nowrap}
+/* старые правила .m-cat span (радио-версия) не должны трогать значок */
+.m-cat.bc-chip .bc-ic{display:grid;padding:0;border:0;gap:0;font-weight:400;transition:none}
+.m-cat.bc-chip .bc-ic::before{content:none}

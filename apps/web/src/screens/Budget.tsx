@@ -159,7 +159,7 @@ function RecForm({ rec, cats, cur, onNewCat, onDone }: { rec: Rec | null; cats: 
 function Recurring({ r, cats, cur, mb, today, onPay, onSkip, onEdit }: { r: { items: Rec[]; due: Due[]; monthTotal: number }; cats: Cat[]; cur: string; mb: string; today: string; onPay: (d: Due) => void; onSkip: (d: Due) => void; onEdit: (x: Rec | null) => void }) {
   const inDays = (d: string) => { const n = Math.round((Date.parse(d) - Date.parse(today)) / 864e5); return n === 1 ? 'завтра' : n < 7 ? `через ${n} ${plural(n, 'день', 'дня', 'дней')}` : human(d); };
   return <section className="wc span12 rec-card" data-tour="bud-rec" aria-labelledby="rec-h">
-    <div className="card-head"><h2 id="rec-h">Ежемесячные платежи</h2>{r.items.length > 0 && <span className="count">в месяц <b className={mb}>{money(r.monthTotal, cur)}</b></span>}</div>
+    <div className="card-head"><h2 id="rec-h">Ежемесячные платежи</h2>{r.items.length > 0 && <span className="count rec-total"><b className={mb}>{money(r.monthTotal, cur)}</b> в месяц</span>}</div>
     {r.due.length > 0 && <ul className="rec-due">{r.due.map(d => { const c = catOf(cats, 'out', d.category); return <li key={`${d.id}-${d.month}`} style={{ ['--dot' as string]: c.color }}>
       <span className="bc-ic" aria-hidden="true">{c.icon}</span>
       <span className="rec-txt"><b>{d.title}</b><small>{d.due === today ? 'сегодня' : `с ${human(d.due)}`} · <span className={mb}>{money(d.amount, cur)}</span></small></span>
@@ -169,7 +169,7 @@ function Recurring({ r, cats, cur, mb, today, onPay, onSkip, onEdit }: { r: { it
     {r.items.length ? <ul className="rec-list">{r.items.map(x => { const c = catOf(cats, 'out', x.category); return <li key={x.id} className={x.ended ? 'ended' : ''}>
       <button className="rec-item" onClick={() => onEdit(x)} style={{ ['--dot' as string]: c.color }}>
         <span className="bc-ic" aria-hidden="true">{c.icon}</span>
-        <span className="rec-txt"><b>{x.title}</b><small>{x.ended ? 'закончился' : `${x.dayOfMonth}-го · ${x.thisMonth === 'paid' ? 'в этом месяце оплачено' : x.thisMonth === 'skip' ? 'в этом месяце пропущен' : x.next ? inDays(x.next) : ''}`}{x.endDay && !x.ended ? ` · до ${human(x.endDay)}` : ''}</small></span>
+        <span className="rec-txt"><b>{x.title}</b><small>{x.ended ? 'закончился' : `${x.dayOfMonth}-го · ${r.due.some(d => d.id === x.id) ? 'к оплате' : x.thisMonth === 'paid' ? 'в этом месяце оплачено' : x.thisMonth === 'skip' ? 'в этом месяце пропущен' : x.next ? inDays(x.next) : ''}`}{x.endDay && !x.ended ? ` · до ${human(x.endDay)}` : ''}</small></span>
         <b className={`m-sum ${mb}`}>{money(x.amount, cur)}</b></button></li>; })}</ul>
       : <p className="card-note">Аренда, коммуналка, связь, подписки — заведи один раз, и в свой день журнал спросит «Оплачено?».</p>}
     <button className="btn-accent rec-add" onClick={() => onEdit(null)}><Icon name="plus" />Платёж</button>
@@ -247,7 +247,7 @@ export function Budget({ wide, version, onBack, onChanged, quick }: { wide: bool
           <ul className="macro-list">{o.byCat.map((x: any) => <li key={x.key}><i style={{ background: x.color }} /><span>{x.icon ? `${x.icon} ` : ''}{x.name}</span><b className={mb}>{money(x.sum, cur)}</b><em>{Math.round(x.sum / o.spent * 100)}%</em></li>)}</ul></div>
           : <p className="card-note">Траты за месяц появятся здесь.</p>}</section>
     </div>
-    <Sheet open={!!sheet} onClose={() => { setSheet(null); setBack(null); }} title={title} tall={!!sheet && typeof sheet === 'object' && 'cat' in sheet}>
+    <Sheet open={!!sheet} onClose={() => { setSheet(null); setBack(null); }} title={title}>
       {sheet === 'settings' && <Setup s={o.settings} onDone={done} />}
       {sheet === 'cats' && <CatManager cats={cats} onEdit={(c, kind) => editCat(c, kind, 'cats')} />}
       {sheet && typeof sheet === 'object' && 'entry' in sheet && <EntryForm day={sheet.entry.day} cur={cur} entry={sheet.entry} cats={cats} hidden={hidden} onNewCat={() => {}} onDone={done} />}
