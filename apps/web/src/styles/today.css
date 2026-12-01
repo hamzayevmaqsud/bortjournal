@@ -151,3 +151,57 @@
 @media (prefers-reduced-motion:reduce){.today2 .wgrid>.wc{transition:none}.ds-ring .fg{transition:none}}
 .wide-page.today2.narrow{gap:10px}
 .today2.narrow .wgrid{gap:10px}
+
+/* ---------- компьютер: правая колонка шапки — одним ровным блоком ----------
+   приветствие, план·вес·серия и оценка дня — одной ширины и по одному левому краю;
+   закладка «?» не толкает приветствие: висит в углу, вровень с правым краем карточек */
+.today2:not(.narrow) .hero-side{align-items:stretch;flex:1 1 0;max-width:540px;min-width:0}
+.today2:not(.narrow) .hero-side>.help-slot{position:absolute;top:0;right:0;margin:0}
+.today2:not(.narrow) .greet-row{justify-content:flex-start;padding-right:64px}
+.today2:not(.narrow) .greet{align-items:flex-start;text-align:left;margin:0}
+.today2:not(.narrow) .hero-side .statgroup{align-self:stretch}
+.today2:not(.narrow) .statgroup button{flex:1 1 0;min-width:0}
+.today2:not(.narrow) .statgroup span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+
+/* ---------- пустой раздел: карточка на месте, внутри — размытый пример, поверх — «Записать» ---------- */
+.mock{display:flex;flex-direction:column;gap:12px;filter:blur(6px) saturate(.85);opacity:.55;pointer-events:none;user-select:none}
+.wc .mock-wrap{position:relative;z-index:1}
+.wc .mock-wrap>.mock-cta{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 20px;border-radius:999px;border:0;cursor:pointer;
+  background:var(--card);color:var(--text);font:700 14px var(--sans);white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.18);transition:transform .2s var(--spring),box-shadow .2s}
+.mock-cta .ic{width:16px;height:16px;color:var(--orange)}
+.wc .mock-wrap>.mock-cta:hover{transform:translate(-50%,-50%) scale(1.04);box-shadow:0 8px 26px rgba(0,0,0,.24)}
+.mock-cta:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+.mock-tasks{display:flex;flex-direction:column;gap:8px}
+.mock-task{display:flex;align-items:center;gap:12px;min-height:46px;padding:0 14px;border-radius:14px;background:var(--field);border:1px solid var(--line)}
+.mock-task span{width:22px;height:22px;border-radius:7px;border:2px solid var(--line-2)}
+.mock-task b{font-weight:600;font-size:var(--fs-sm)}
+
+/* ---------- еда: кольцо БЖУ (три трети), рядом калории и граммы ---------- */
+.mring{position:relative;flex:none;display:grid;place-items:center}
+.mring svg{position:absolute;inset:0;width:100%;height:100%}
+.mring-fg{transition:stroke-dasharray .9s var(--spring)}
+.mring em{display:flex;flex-direction:column;align-items:center;font-style:normal;line-height:1}
+.mring em b{font:800 20px var(--display);color:var(--text);font-variant-numeric:tabular-nums}
+.mring em small{margin-top:3px;font:600 11px var(--sans);color:var(--text-2)}
+.mlist{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}
+.mlist li{display:grid;grid-template-columns:10px 74px auto 1fr;align-items:baseline;gap:6px;font-size:13px;color:var(--text-2)}
+.mlist i{width:9px;height:9px;border-radius:3px;background:var(--c);align-self:center}
+.mlist span{font-weight:600;color:var(--text)}
+.mlist b{font:700 14px var(--display);color:var(--c);font-variant-numeric:tabular-nums}
+.mlist small{font-size:12px;color:var(--text-3)}
+.today2.narrow .mring em b{font-size:17px}
+
+/* ---------- вода: капля и сколько выпито; остальные напитки — отдельно ---------- */
+.wtr{display:flex;align-items:center;gap:16px}
+.wtr-drop{flex:none;width:64px;height:64px;border-radius:20px;display:grid;place-items:center;background:rgba(255,255,255,.1);color:var(--water-on-navy,#8CC4F0)}
+.wtr-drop .ic{width:34px;height:34px}
+.wtr-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px}
+.wtr .wbar{display:block;height:6px;border-radius:9px;background:rgba(255,255,255,.14);overflow:hidden}
+.wtr .wbar i{display:block;height:100%;border-radius:9px;background:var(--water-on-navy,#8CC4F0);transition:width .8s var(--spring)}
+.wtr-sub{font-size:12.5px;opacity:.8}
+.drinks{list-style:none;margin:0;padding:10px 0 0;border-top:1px solid rgba(255,255,255,.12);display:flex;flex-direction:column;gap:6px}
+.drinks li{display:flex;align-items:baseline;gap:8px;font-size:13px}
+.drinks i{width:9px;height:9px;border-radius:50%;background:var(--c);align-self:center;box-shadow:0 0 0 2px rgba(255,255,255,.18)}
+.drinks span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drinks b{font:700 13px var(--display);font-variant-numeric:tabular-nums}
+.drinks small{font-size:12px;opacity:.75}

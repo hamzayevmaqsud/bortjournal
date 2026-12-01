@@ -177,7 +177,7 @@ export interface Today {
   plan: { kcal: number; protein: number }; streak: number; modules: string[]; events: DayEvent[]; subscription: Subscription;  /** события Google Календаря на этот день (если подключён); time null — на весь день */
   calendar?: CalEvent[];
   parts: {
-    food?: { kcal: number; protein: number; fat: number; carbs: number; waterMl: number; norm: { kcal: number; protein: number; fat: number; carbs: number; water: number } };
+    food?: { kcal: number; protein: number; fat: number; carbs: number; waterMl: number; drinks?: Array<{ type: string; name: string; ml: number; kcal: number }>; norm: { kcal: number; protein: number; fat: number; carbs: number; water: number } };
     body?: { steps: number; stepsGoal: number; weight: { kg: number; day: string | null; today: boolean } | null };
     study?: { minutes: number; goal: number; quiz: { left: number; total: number } | null };
     budget?: { configured: boolean; currency?: string; leftToday?: number; allow?: number };

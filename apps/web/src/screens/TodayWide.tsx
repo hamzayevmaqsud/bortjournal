@@ -8,7 +8,7 @@
 import { can } from '../lib/features';
 import { g } from '../lib/gender';
 import { useEffect, useRef, useState } from 'react';
-import { addDays, diffDays, parseDay } from '@bortjournal/core';
+import { addDays, diffDays, DRINKS, parseDay } from '@bortjournal/core';
 import { api, type Subscription, type Today as TodayData } from '../lib/api';
 import { fmt, fmt1, fmt2, MONG, plural, WDF } from '../lib/format';
 import { buzz, spring, useCountUp } from '../lib/motion';
@@ -23,7 +23,6 @@ import { TaskInput } from '../components/TaskInput';
 import { marksOf, Timeline, type Mark } from '../components/Timeline';
 import { useToast } from '../components/Toasts';
 import { DayTip } from '../components/DayTip';
-import { DayMood } from '../components/DayMood';
 
 const MON = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 /** заморозки серии в ответе /api/today */
@@ -37,57 +36,37 @@ const greet = (hm: string): [string, string] => {
     : h >= 17 && h < 23 ? ['Добрый вечер', 'Самое время подвести итог']
     : ['Доброй ночи', 'Маяк горит — можно отдыхать'];
 };
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-/** к карточке раздела: прокрутить и коротко подсветить */
-const toCard = (id: string) => {
-  const el = document.getElementById(id); if (!el) return;
-  el.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' });
-  el.classList.remove('hl'); void el.offsetWidth; el.classList.add('hl'); setTimeout(() => el.classList.remove('hl'), 1300);
-};
-
 function Big({ v, of, unit, dec, dec2 }: { v: number; of?: string; unit?: string; dec?: boolean; dec2?: boolean }) {
   const n = useCountUp(v);
   return <div className="wbig"><b>{dec2 ? fmt2(n) : dec ? fmt1(n) : fmt(n)}</b>{of && <small>/ {of}</small>}{unit && <small>{unit}</small>}</div>;
 }
 
-/** «Оценка дня» на «Сегодня»: тонкая строка — кольцо и что осталось чипами; чип ведёт к своей карточке. Подробно — в статистике */
-interface DayDetail { isToday: boolean; future: boolean; score: number | null; parts: Array<{ area: string; name: string; v: number }>;
-  norms: { kcal: number; protein: number; water: number; steps: number; study: number }; facts: { kcal: number; protein: number; meals: number; waterMl: number; steps: number; tasks: number; tasksDone: number; studyMin: number; quizTotal: number; quizAnswered: number } }
-/** чип → карточка раздела и цвет точки */
-const TO: Record<string, [string, string]> = { food: ['today-food', 'var(--food)'], protein: ['today-food', 'var(--c-prot)'], water: ['today-water', 'var(--water)'], steps: ['today-steps', 'var(--steps)'], study: ['today-more', 'var(--study)'], tasks: ['today-tasks', 'var(--orange)'], quiz: ['today-quiz', 'var(--quiz)'] };
-function ScoreRow({ day, version, onStats }: { day: string; version: string; onStats: () => void }) {
-  const [d, setD] = useState<DayDetail | null>(null);
-  useEffect(() => { let live = true; api<DayDetail>(`/api/stats/day?day=${day}`).then(x => { if (live) setD(x); }, () => {}); return () => { live = false; }; }, [day, version]);
-  if (!d || d.future || d.score === null || !d.parts.length) return null;
-  const f = d.facts, n = d.norms, left: Array<[string, string]> = [];
-  for (const p of d.parts) {
-    if (p.v >= 99) continue;
-    if (p.area === 'food' && f.kcal < n.kcal) left.push(['food', `${fmt(n.kcal - f.kcal)} ккал`]);
-    else if (p.area === 'protein' && n.protein && f.protein < n.protein) left.push(['protein', `${fmt(n.protein - f.protein)} г белка`]);
-    else if (p.area === 'water' && f.waterMl < n.water) left.push(['water', `${fmt1((n.water - f.waterMl) / 1000)} л`]);
-    else if (p.area === 'steps' && f.steps < n.steps) left.push(['steps', `${fmt(n.steps - f.steps)} ${plural(n.steps - f.steps, 'шаг', 'шага', 'шагов')}`]);
-    else if (p.area === 'study' && f.studyMin < n.study) left.push(['study', `${n.study - f.studyMin} мин учёбы`]);
-    else if (p.area === 'tasks' && f.tasks > f.tasksDone) left.push(['tasks', `${f.tasks - f.tasksDone} ${plural(f.tasks - f.tasksDone, 'задача', 'задачи', 'задач')}`]);
-    else if (p.area === 'quiz' && f.quizTotal > f.quizAnswered) left.push(['quiz', `${f.quizTotal - f.quizAnswered} ${plural(f.quizTotal - f.quizAnswered, 'вопрос', 'вопроса', 'вопросов')}`]);
-  }
-  // самое ходовое — первым, не больше четырёх чипов: строка остаётся тонкой
-  const RANK = ['food', 'water', 'tasks', 'steps', 'quiz', 'protein', 'study'];
-  left.sort((a, b) => RANK.indexOf(a[0]) - RANK.indexOf(b[0])).splice(4);
-  const done = d.score >= 95 ? 'Идеальный день — всё в норме' : !left.length ? 'Всё главное сделано' : '';
-  return <section className="ds-slim" data-tour="score" aria-label={`Оценка дня: ${d.score}%`}>
-    <button type="button" className="ds-ring" onClick={onStats} title="Из чего сложилась оценка — в статистике" aria-label={`Оценка дня ${d.score}%. Подробно в статистике`}>
-      <Arc size={56} sw={6} color="var(--good)" p={d.score / 100} /><em>{d.score}%</em>
-    </button>
-    <div className="ds-body">
-      <span className="ds-k">Оценка дня · {d.isToday ? (left.length ? 'осталось' : 'день ещё идёт') : (left.length ? 'не хватило' : 'итог дня')}</span>
-      {done ? <p className="ds-done">{done}</p> : <div className="ds-chips">{left.map(([area, text]) => {
-        const [id, c] = TO[area] ?? ['', 'var(--good)'];
-        // карточки раздела нет (выключен) — в статистику
-        const go = () => { const to = [id, area === 'quiz' ? 'today-more' : ''].find(x => x && document.getElementById(x)); if (to) toCard(to); else onStats(); };
-        return <button key={area} type="button" className="ds-chip" style={{ ['--c' as string]: c }} onClick={go}>{text}</button>;
-      })}</div>}
-    </div>
-  </section>;
+/** пустой раздел: карточка на месте, внутри — размытый пример, поверх — «Записать» */
+function Mock({ on, label, onAdd, children }: { on: boolean; label: string; onAdd: () => void; children: React.ReactNode }) {
+  if (!on) return <>{children}</>;
+  return <div className="mock-wrap">
+    <div className="mock" inert aria-hidden="true">{children}</div>
+    <button type="button" className="mock-cta" onClick={onAdd}><Icon name="plus" />{label}</button>
+  </div>;
+}
+/** нормы БЖУ: из настроек, а если не заданы — от калорий (25% белки, 30% жиры, 45% углеводы) */
+const macroNorm = (n: { kcal: number; protein: number; fat: number; carbs: number }): Record<string, number> => ({
+  p: n.protein || Math.round(n.kcal * 0.25 / 4), f: n.fat || Math.round(n.kcal * 0.3 / 9), c: n.carbs || Math.round(n.kcal * 0.45 / 4) });
+const MOCK_TASKS = ['Утренняя зарядка', 'Позвонить маме', 'Прочитать 20 страниц'];
+
+/** кольцо БЖУ: круг из трёх третей — белки, жиры, углеводы; каждая треть заполняется к своей норме */
+const MAC: Array<[string, string, string]> = [['p', 'Белки', 'var(--c-prot)'], ['f', 'Жиры', 'var(--c-fat)'], ['c', 'Углеводы', 'var(--c-carb)']];
+function MacroRing({ v, n, size, sw, kcalPct }: { v: Record<string, number>; n: Record<string, number>; size: number; sw: number; kcalPct: number }) {
+  const r = (size - sw) / 2, C = 2 * Math.PI * r, gap = 10, seg = C * (120 - gap) / 360;
+  return <span className="mring" style={{ width: size, height: size }}>
+    <svg viewBox={`0 0 ${size} ${size}`} aria-hidden="true">{MAC.map(([k, , c], i) => {
+      const t = `rotate(${-90 + i * 120 + gap / 2} ${size / 2} ${size / 2})`, p = n[k] ? Math.min(1, v[k]! / n[k]!) : 0;
+      return <g key={k} transform={t}>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={c} strokeOpacity={0.18} strokeWidth={sw} strokeLinecap="round" strokeDasharray={`${seg} ${C}`} />
+        {p > 0 && <circle className="mring-fg" cx={size / 2} cy={size / 2} r={r} fill="none" stroke={c} strokeWidth={sw} strokeLinecap="round" strokeDasharray={`${Math.max(0.5, seg * p)} ${C}`} />}
+      </g>; })}</svg>
+    <em><b>{kcalPct}%</b><small>ккал</small></em>
+  </span>;
 }
 
 function RingBox({ v, max, color, size = 132, sw = 12 }: { v: number; max: number; color: string; size?: number; sw?: number }) {
@@ -163,9 +142,6 @@ export function TodayWide({ wide = true, data, day, today, sub, still, settings 
     task: tasks.length ? `${done} из ${tasks.length}` : '—',
   };
   const photoLock = !can(sub, 'Фото и описание еды');
-  // пересчитать оценку, когда меняются записи дня: еда, вода, шаги, задачи
-  const scoreV = `${food?.kcal ?? 0}|${food?.waterMl ?? 0}|${body?.steps ?? 0}|${done}|${tasks.length}`;
-  const score = data && <ScoreRow day={day} version={scoreV} onStats={() => onPro('Статистика')} />;
 
   const timeline = data && <section className={`panel tl-panel ${!wide && !tlOpen ? 'tl-shut' : ''}`} data-tour="timeline">
     {wide || tlOpen ? <>
@@ -199,14 +175,11 @@ export function TodayWide({ wide = true, data, day, today, sub, still, settings 
             {/* заморозки словами: «1 заморозка», а не голый значок с цифрой */}
             <span>{fz ? <em className="st-fz"><Icon name="snow" className="" />{fz.usedYesterday ? 'вчера заморожен' : `${fz.left} ${plural(fz.left, 'заморозка', 'заморозки', 'заморозок')}`}</em> : 'подряд'}</span></button>
         </div>}
-        {wide && score}
       </div>
     </header>
 
-    {/* вечером — первым делом «Как прошёл день?»; днём карточки нет */}
-    {data && <DayMood day={day} today={today} minutes={data.now.minutes} onSaved={onJournal} />}
     <DayTip data={data} today={today} onMeal={onMeal} onWater={onWater} onSteps={onSteps} onGo={onGo} onPro={onPro} />
-    {!wide && score}
+
 
     {sub.source === 'trial' && <button className="trial-bar" onClick={onPaywall}><Icon name="flame" /><span>Пробный Pro: <b>ещё {sub.daysLeft} {plural(sub.daysLeft ?? 0, 'день', 'дня', 'дней')}</b> — потом еда, вода, шаги, задачи, цель и статистика остаются бесплатными</span><em>Тарифы</em></button>}
     {!sub.pro && sub.ended && <button className="trial-bar" onClick={onPaywall}><Icon name="flame" /><span>Pro закончился — еда, вода, шаги, задачи, цель и статистика остаются</span><em>Продлить</em></button>}
@@ -220,47 +193,68 @@ export function TodayWide({ wide = true, data, day, today, sub, still, settings 
 
     {!data ? <div className="wgrid"><div className="skel" style={{ gridColumn: 'span 12', height: 260 }} /><div className="skel" style={{ gridColumn: 'span 4', height: 230 }} /><div className="skel" style={{ gridColumn: 'span 4', height: 230 }} /><div className="skel" style={{ gridColumn: 'span 4', height: 230 }} /></div> :
       <div className="wgrid">
-        {has('tasks') && <section id="today-tasks" className="wc c-tasks t-tasks" data-tour="tasks" style={{ ['--i' as string]: 0 }}>
-          <div className="card-head"><h2>Задачи</h2><div className="card-actions"><span className="count">{done} из {tasks.length}</span><button className="btn-accent" onClick={() => onGo('plans')}>Планы</button></div></div>
+        {/* компьютер: лента дня — сразу под шапкой, как раньше */}
+        {wide && timeline}
+        {has('tasks') && <section id="today-tasks" className={`wc c-tasks t-tasks ${tasks.length ? '' : 'is-mock'}`} data-tour="tasks" style={{ ['--i' as string]: 0 }}>
+          <div className="card-head"><h2>Задачи</h2><div className="card-actions">{tasks.length > 0 && <span className="count">{done} из {tasks.length}</span>}<button className="btn-accent" onClick={() => onGo('plans')}>Планы</button></div></div>
+          {!tasks.length ? <Mock on label="Добавить задачу" onAdd={onTaskOpen}>
+            <div className="mock-tasks">{MOCK_TASKS.map(t => <div key={t} className="mock-task"><span /><b>{t}</b></div>)}</div>
+          </Mock> : <>
           <TaskInput day={day} today={today} pro={can(sub, 'Цели и повторы')} onPro={onPro} wideBtn={wide} onMore={wide ? onTaskOpen : undefined} moreLabel="Время, важность, заметка"
             onShow={() => onGo('plans')} onAdded={r => { if (!r.series && r.day === day) onTaskAdded(r.title); else onChanged?.(); }} />
           {/* три ближайшие; остальное — по «Ещё N» */}
           <Tasks tasks={tasks} limit={3} onToggle={onToggleTask} onOpen={() => onGo('plans')} empty="Задач на этот день нет." />
+          </>}
         </section>}
 
         <Habits id="today-habits" day={day} today={today} isToday={data.isToday} compact index={1} />
 
-        {food && has('food') && <section id="today-food" className="wc c-food t-food" style={{ ['--i' as string]: 2 }}>
-          <div className="card-head"><h2>Еда</h2><div className="card-actions"><button type="button" className="link-btn food-all" onClick={() => onGo('food')} aria-label="Все приёмы пищи">Все приёмы<Icon name="chev" /></button><button className="btn-accent" onClick={onMeal}><Icon name="plus" />Приём</button></div></div>
-          <div className="ring-row"><RingBox v={food.kcal} max={food.norm.kcal} color="var(--food)" size={wide ? 132 : 96} sw={wide ? 12 : 10} />
-            <div className="ring-meta"><Big v={food.kcal} of={`${fmt(food.norm.kcal)} ккал`} />
-              <div className="wmacros"><span><em>Б</em>{fmt(food.protein)}<i>/{fmt(food.norm.protein)}</i></span><span><em>Ж</em>{fmt(food.fat)}</span><span><em>У</em>{fmt(food.carbs)}</span></div></div>
-          </div>
+        {food && has('food') && (() => { const e = !food.kcal, f = e ? { ...food, kcal: Math.round(food.norm.kcal * 0.62), protein: Math.round(food.norm.protein * 0.6), fat: 46, carbs: 138 } : food;
+          return <section id="today-food" className={`wc c-food t-food ${e ? 'is-mock' : ''}`} style={{ ['--i' as string]: 2 }}>
+          <div className="card-head"><h2>Еда</h2>{!e && <div className="card-actions"><button type="button" className="link-btn food-all" onClick={() => onGo('food')} aria-label="Все приёмы пищи">Все приёмы<Icon name="chev" /></button><button className="btn-accent" onClick={onMeal}><Icon name="plus" />Приём</button></div>}</div>
+          <Mock on={e} label="Записать еду" onAdd={onMeal}>
+          {(() => { const mn = macroNorm(f.norm), mv = { p: f.protein, f: f.fat, c: f.carbs };
+            return <div className="ring-row"><MacroRing v={mv} n={mn} size={wide ? 132 : 104} sw={wide ? 13 : 11} kcalPct={f.norm.kcal ? Math.round(f.kcal / f.norm.kcal * 100) : 0} />
+            <div className="ring-meta"><Big v={f.kcal} of={`${fmt(f.norm.kcal)} ккал`} />
+              <ul className="mlist">{MAC.map(([k, name, c]) => <li key={k} style={{ ['--c' as string]: c }}><i /><span>{name}</span><b>{fmt(mv[k as 'p'])}</b><small>/ {fmt(mn[k]!)} г</small></li>)}</ul></div>
+          </div>; })()}
+          </Mock>
           {/* главное действие — фото тарелки — прямо в карточке еды */}
           <div className="food-acts">
             <button type="button" className="food-snap" data-tour="photo" onClick={() => onPro('Фото и описание еды')}><Icon name="camera" /><span><b>Сфотографировать еду</b><small>ИИ посчитает калории</small></span>{photoLock && <span className="lock">PRO</span>}</button>
           </div>
-        </section>}
+        </section>; })()}
 
-        {food && has('water') && <section id="today-water" className="wc solid s-navy c-water t-water" style={{ ['--i' as string]: 3 }}>
-          <div className="card-head"><h2>Вода</h2><div className="card-actions"><button className="btn-accent" onClick={onWater}><Icon name="plus" />Напиток</button></div></div>
-          <div className="ring-row"><RingBox v={food.waterMl} max={food.norm.water} color="var(--water-on-navy)" size={wide ? 132 : 72} sw={wide ? 12 : 8} />
-            <div className="ring-meta"><Big v={food.waterMl / 1000} dec of={`${fmt1(food.norm.water / 1000)} л`} />
-              <div className="chips-row" data-tour="water"><button className="chip" onClick={() => onAddWater(250)}>+250 мл</button><button className="chip" onClick={() => onAddWater(500)}>+500 мл</button></div></div>
+        {food && has('water') && (() => {
+          // вода — только вода (с газом и без); остальные напитки — отдельными строками, их калории уже в еде
+          const ds = food.drinks ?? [], plain = ds.filter(d => d.type === 'water' || d.type === 'soda').reduce((x, d) => x + d.ml, 0), other = ds.filter(d => d.type !== 'water' && d.type !== 'soda');
+          const e = !food.waterMl, ml = e ? Math.round(food.norm.water * 0.6) : plain, all = e ? ml : food.waterMl;
+          return <section id="today-water" className={`wc solid s-navy c-water t-water ${e ? 'is-mock' : ''}`} style={{ ['--i' as string]: 3 }}>
+          <div className="card-head"><h2>Вода</h2>{!e && <div className="card-actions"><button className="btn-accent" onClick={onWater}><Icon name="plus" />Напиток</button></div>}</div>
+          <Mock on={e} label="Записать воду" onAdd={onWater}>
+          <div className="wtr">
+            <span className="wtr-drop"><Icon name="drop" /></span>
+            <div className="wtr-main"><Big v={ml / 1000} dec unit="л воды" />
+              <span className="wbar"><i style={{ width: `${Math.min(100, all / (food.norm.water || 1) * 100)}%` }} /></span>
+              <small className="wtr-sub">{all > ml ? `всего жидкости ${fmt1(all / 1000)} из ${fmt1(food.norm.water / 1000)} л` : `из ${fmt1(food.norm.water / 1000)} л`}</small></div>
           </div>
-          {wide && <p className="card-note">{food.waterMl >= food.norm.water ? 'Норма воды на сегодня выпита' : `Ещё ${fmt1((food.norm.water - food.waterMl) / 1000)} л до нормы`}</p>}
-        </section>}
+          <div className="chips-row" data-tour="water"><button className="chip" onClick={() => onAddWater(250)}>+250 мл</button><button className="chip" onClick={() => onAddWater(500)}>+500 мл</button></div>
+          {other.length > 0 && <ul className="drinks">{other.map(d => <li key={d.type + d.name} style={{ ['--c' as string]: DRINKS[d.type]?.color ?? '#A19682' }}>
+            <i /><span>{d.name}</span><b>{fmt(d.ml)} мл</b>{d.kcal > 0 && <small>{fmt(d.kcal)} ккал</small>}</li>)}</ul>}
+          </Mock>
+        </section>; })()}
 
-        {body && has('steps') && <section id="today-steps" className="wc solid s-mustard c-steps t-steps" style={{ ['--i' as string]: 4 }}>
-          <div className="card-head"><h2>Шаги</h2><div className="card-actions"><button className="btn-accent" onClick={onSteps}><Icon name="plus" />Записать</button></div></div>
-          <div className="ring-row"><RingBox v={body.steps} max={body.stepsGoal} color="var(--navy)" size={wide ? 132 : 72} sw={wide ? 12 : 8} />
-            <div className="ring-meta"><Big v={body.steps} of={`${fmt(body.stepsGoal)} шагов`} />
-              {!wide && <p className="card-note">{!body.steps ? 'Ещё не записаны' : body.steps >= body.stepsGoal ? 'Цель выполнена' : `Осталось ${fmt(body.stepsGoal - body.steps)}`}</p>}</div>
+        {body && has('steps') && (() => { const e = !body.steps, st = e ? Math.round(body.stepsGoal * 0.6) : body.steps;
+          return <section id="today-steps" className={`wc solid s-mustard c-steps t-steps ${e ? 'is-mock' : ''}`} style={{ ['--i' as string]: 4 }}>
+          <div className="card-head"><h2>Шаги</h2>{!e && <div className="card-actions"><button className="btn-accent" onClick={onSteps}><Icon name="plus" />Записать</button></div>}</div>
+          <Mock on={e} label="Записать шаги" onAdd={onSteps}>
+          <div className="ring-row"><RingBox v={st} max={body.stepsGoal} color="var(--navy)" size={wide ? 132 : 72} sw={wide ? 12 : 8} />
+            <div className="ring-meta"><Big v={st} of={`${fmt(body.stepsGoal)} шагов`} />
+              {!wide && <p className="card-note">{st >= body.stepsGoal ? 'Цель выполнена' : `Осталось ${fmt(body.stepsGoal - st)}`}</p>}</div>
           </div>
-          {wide && <p className="card-note">{!body.steps ? 'Шаги за день ещё не записаны' : body.steps >= body.stepsGoal ? 'Цель по шагам выполнена' : `Осталось ${fmt(body.stepsGoal - body.steps)} шагов`}</p>}
-        </section>}
-
-        {wide && timeline}
+          </Mock>
+          {wide && !e && <p className="card-note">{!body.steps ? 'Шаги за день ещё не записаны' : body.steps >= body.stepsGoal ? 'Цель по шагам выполнена' : `Осталось ${fmt(body.stepsGoal - body.steps)} шагов`}</p>}
+        </section>; })()}
 
         {(() => {
           // второстепенные разделы — компактными строками: одна карточка вместо четырёх

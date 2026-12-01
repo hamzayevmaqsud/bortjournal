@@ -25,8 +25,11 @@ export async function dayFood(db: Tx, userId: string, day: string) {
 }
 
 export async function foodToday({ db, userId, day, profile, settings }: DayContext) {
-  const { totals } = await dayFood(db, userId, day);
-  return { ...totals, norm: { kcal: Number(settings.kcal) || 2200, protein: Number(settings.protein) || 0, fat: Number(settings.fat) || 0, carbs: Number(settings.carbs) || 0, water: Number(settings.water) || waterNorm(profile?.sex, null) } };
+  const { totals, drinks: ds } = await dayFood(db, userId, day);
+  // напитки по видам: вода — отдельно, соки, чай, кофе, газировка — своими строками (их калории уже в итогах)
+  const by = new Map<string, { type: string; name: string; ml: number; kcal: number }>();
+  for (const d of ds) { const k = d.type === 'custom' ? `custom:${d.title}` : d.type, r = by.get(k) ?? by.set(k, { type: d.type, name: d.title, ml: 0, kcal: 0 }).get(k)!; r.ml += d.ml; r.kcal += d.kcal; }
+  return { ...totals, drinks: [...by.values()], norm: { kcal: Number(settings.kcal) || 2200, protein: Number(settings.protein) || 0, fat: Number(settings.fat) || 0, carbs: Number(settings.carbs) || 0, water: Number(settings.water) || waterNorm(profile?.sex, null) } };
 }
 
 export async function addDrink(db: Tx, userId: string, v: { day: string; time: string | null; type: string; ml: number; name?: string | null; kcalPer100?: number | null; sugarPer100?: number | null }) {
