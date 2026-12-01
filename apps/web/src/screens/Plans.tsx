@@ -206,7 +206,7 @@ export function Plans({ today, sub, version, active = true, at, onAdd, onOpen, o
       <button className={`np-create ${glow ? 'glow' : ''}`} onClick={() => setSheet({ kind: 'create' })} data-tour="plans-create" aria-haspopup="dialog"><Icon name="plus" />Создать</button>
       <HelpButton tour="plans" />
     </header>
-    {flash.length > 0 && <p className="np-flash" role="note"><Icon name="gift" />{flash.map(x => `${x.title}${x.years ? ` — ${x.years}` : ''}`).join(' · ')}</p>}
+    {flash.length > 0 && <p className="np-flash" role="note"><Icon name="gift" />{flash.map(x => `${x.title}${x.years ? ` · исполняется ${x.years}` : ''}`).join(' · ')}</p>}
     {view === 'cal' ? cal() : paper()}
     <Sheet open={!!sheet} onClose={() => setSheet(null)} title={sheet ? (sheet.kind === 'habit' && sheet.habit ? sheet.habit.title : sheet.kind === 'date' && sheet.date ? 'Важная дата' : sheet.kind === 'note' && sheet.note ? 'Заметка' : SHEET_TITLE[sheet.kind] ?? '') : ''}>
       {sheet?.kind === 'create' && <CreateMenu onPick={pick} />}
