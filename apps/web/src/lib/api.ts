@@ -13,7 +13,7 @@ const OFFLINE_MARK = '__offline';
 /** ответ взят из копии на телефоне (нет сети) */
 export const fromCache = (x: unknown) => !!x && typeof x === 'object' && (x as Record<string, unknown>)[OFFLINE_MARK] === true;
 // какие записи можно отложить: всё, что не требует ответа сервера прямо сейчас (не ИИ, не поиск, не оплата, не ответы на вопросы)
-const QUEUEABLE = /^\/api\/(food\/(meals|drinks|entries)|body\/day|plans\/(tasks|goals|notes)|budget\/entries|gym\/(live|workouts)|study\/(time|sessions)|books\/[^/]+\/(progress|quotes)|habits\/[^/]+\/check|journal$)/;
+const QUEUEABLE = /^\/api\/(food\/(meals|drinks|entries)|body\/day|plans\/(tasks|goals|notes|dates)|budget\/entries|gym\/(live|workouts)|study\/(time|sessions)|books\/[^/]+\/(progress|quotes)|habits\/[^/]+\/check|journal$)/;
 /*
  * Очередь и копии ответов принадлежат человеку: owner — логин последнего вошедшего на этом устройстве.
  * Запись уходит на сервер, только если сейчас вошёл тот же человек (проверяем /api/me перед отправкой);
@@ -161,16 +161,22 @@ export interface Subscription { pro: boolean; source: 'trial' | 'web' | 'apple' 
 export interface Profile { sex: string | null; age: number | null; heightCm: number | null; goal: string | null; pace?: string | null; targetKg: number | null; startWeightKg: number | null; settings: Record<string, any> }
 export interface Me { admin?: boolean; /** демо без регистрации: удалится в demoUntil, пока не сохранено как аккаунт */ demo?: boolean; demoUntil?: string | null; username: string; tzOffset: number; modules: string[]; subscription: Subscription; profile: Profile | null }
 export interface PlanResult { kcal: number; protein: number; fat: number; carbs: number; weeklyKg: number; tdee: number; bmi: number; notes: string[]; weeks: number | null; water: number; steps: number }
-export interface TaskFull { id: string; title: string; day: string | null; time: string | null; done: boolean; prio: boolean; note: string | null; repeat: boolean; seriesId?: string | null; goalId?: string | null; parentId?: string | null }
+export interface TaskFull { id: string; title: string; day: string | null; time: string | null; minutes?: number | null; done: boolean; prio: boolean; note: string | null; repeat: boolean; seriesId?: string | null; goalId?: string | null; parentId?: string | null }
 export interface Goal { id: string; period: "week" | "month" | "quarter" | "year"; periodKey: string; title: string; note: string | null; done: boolean; parentId: string | null; progress: number; tasks: number; tasksDone: number; kids: number }
 export interface Meal { source?: string; id: string; day: string; time: string | null; slot: string | null; name: string; kcal: number; protein: number; fat: number; carbs: number }
 export interface Drink { id: string; day: string; time: string | null; type: string; ml: number; title: string; kcal: number; name: string | null; kcalPer100: number | null; sugarPer100: number | null }
 export interface DayEvent { id: string | null; module: string; kind: string; time: string | null; title: string; value: number | null; unit: string | null; data: Record<string, unknown> | null }
 /** своя привычка на выбранный день: last7 — [день−6 … день] */
-export interface Habit { id: string; title: string; icon: string | null; color: string | null; sort: number; done: boolean; streak: number; last7: boolean[] }
+/** days — дни недели (0 — вс), null — каждый день; planned — стоит ли в этом дне; plan7 — какие из last7 были по расписанию */
+export interface Habit { id: string; title: string; icon: string | null; color: string | null; sort: number; done: boolean; streak: number; last7: boolean[]
+  note?: string | null; days?: number[] | null; startOn?: string | null; minutes?: number | null; photo?: string | null; planned?: boolean; plan7?: boolean[] }
+/** заметка-стикер: видна с day по until (null — пока не уберут); сделанная — в архиве */
+export interface Note { id: string; text: string; source: string; done: boolean; createdAt: string; day: string | null; until: string | null; color: string | null }
+/** важная дата: каждый год; next — ближайший день, years — сколько исполнится (если год известен) */
+export interface ImportantDate { id: string; title: string; month: number; day: number; year: number | null; next: string; daysLeft: number; years: number | null }
 export interface HabitsDay { day: string; today: string; limit: number; items: Habit[] }
 /** parentId — подзадача (в «Планах» приходит всё дерево дня); sub — на «Сегодня»: сколько подзадач и сколько сделано */
-export interface Task { id: string; title: string; time: string | null; done: boolean; prio: boolean; repeat: boolean; parentId?: string | null; sub?: { n: number; done: number } | null }
+export interface Task { id: string; title: string; time: string | null; minutes?: number | null; done: boolean; prio: boolean; repeat: boolean; parentId?: string | null; sub?: { n: number; done: number } | null }
 export interface CalEvent { id: string; title: string; time: string | null; minutes: number | null }
 export interface Today {
   day: string; now: { day: string; hm: string; minutes: number }; isToday: boolean; name: string | null;

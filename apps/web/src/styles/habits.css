@@ -1,4 +1,4 @@
-/* Свои привычки на «Сегодня»: круглая галочка 44px, серия, семь точек недели. Цвет строки — --c из палитры */
+/* Свои привычки («Сегодня» и «Планы»): квадратная галочка, значок, длительность и дни, серия, семь чёрточек недели. Цвет строки — --c из палитры */
 
 /* компьютер: задачи и привычки — одной колонкой слева, «Остальное» — справа */
 @media (min-width:1101px){
@@ -11,39 +11,55 @@
 
 .hb-edit{align-self:center;padding:8px 4px;min-height:36px}
 
-.hb-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
-.hb-row{--c:var(--orange);display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 4px;border-radius:var(--r2);transition:background .2s}
+.hb-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.hb-row{--c:var(--orange);display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 4px;transition:background .2s}
 .hb-row+.hb-row{border-top:1px solid var(--line)}
-.hb-row:hover{background:color-mix(in srgb,var(--c) 6%,transparent)}
+.hb-row:hover{background:color-mix(in srgb,var(--text) 3%,transparent)}
 
-/* галочка: круг 44px, при отметке заливается цветом привычки, галка дорисовывается */
-.hb-check{flex:none;width:44px;height:44px;border-radius:50%;border:2.5px solid color-mix(in srgb,var(--c) 55%,var(--line-2));background:var(--field);display:grid;place-items:center;
-  transition:background .25s var(--ease),border-color .25s,transform .35s var(--spring),box-shadow .25s}
-.hb-check svg{width:22px;height:22px;fill:none;stroke:var(--card);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .3s .08s var(--ease)}
-.hb-check:hover:not([disabled]){border-color:var(--c);box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 14%,transparent)}
-.hb-check:active:not([disabled]){transform:scale(.9)}
-.hb-check[aria-pressed="true"]{background:var(--c);border-color:var(--c);animation:hb-pop .45s var(--spring)}
+/* галочка: строгий квадрат со скруглением (поле нажатия 44px), при отметке заливается цветом привычки */
+.hb-check{flex:none;position:relative;width:44px;height:44px;margin:-6px -8px -6px -6px;display:grid;place-items:center;background:none;border-radius:12px}
+.hb-check::before{content:"";position:absolute;inset:11px;border-radius:7px;border:1.5px solid var(--line-2);background:var(--field);
+  transition:background .2s var(--ease),border-color .2s,transform .3s var(--spring)}
+.hb-check svg{position:relative;width:16px;height:16px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .28s .05s var(--ease)}
+.hb-check:hover:not([disabled])::before{border-color:var(--c)}
+.hb-check:active:not([disabled])::before{transform:scale(.9)}
+.hb-check[aria-pressed="true"]::before{background:var(--c);border-color:var(--c);animation:hb-pop .4s var(--spring)}
 .hb-check[aria-pressed="true"] svg{stroke-dashoffset:0}
 .hb-check[disabled]{opacity:.45;cursor:not-allowed}
-.hb-check:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
-@keyframes hb-pop{0%{transform:scale(.86)}60%{transform:scale(1.1)}100%{transform:scale(1)}}
+.hb-check:focus-visible{outline:2px solid var(--orange);outline-offset:-4px}
+@keyframes hb-pop{0%{transform:scale(.85)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
 
-.hb-mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
-.hb-title{font-size:15px;font-weight:600;color:var(--text);line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:color .2s}
+/* значок: мягкая плашка цвета привычки, линия, фото или старый эмодзи */
+.hb-mark{flex:none;display:grid;place-items:center;border-radius:9px;background:color-mix(in srgb,var(--c) 13%,var(--card));color:var(--c);overflow:hidden;font:600 13px/1 var(--display)}
+.hb-mark .ic{width:62%;height:62%;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.hb-mark img{width:100%;height:100%;object-fit:cover;display:block}
+.hb-mark.photo{background:var(--track)}
+.hb-emo{font-size:15px;line-height:1}
+
+.hb-mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.hb-title{font-size:15px;font-weight:600;color:var(--text);line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:color .2s;text-align:left}
+button.hb-title{padding:0;background:none;border:0;cursor:pointer;max-width:100%}
+button.hb-title:hover{text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:3px}
+button.hb-title:focus-visible{outline:2px solid var(--orange);outline-offset:2px;border-radius:4px}
 .hb-row.on .hb-title{color:var(--text-2)}
+.hb-meta{font-size:var(--fs-xs);color:var(--text-3);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hb-ic{margin-right:6px}
 
-.hb-dots{display:flex;gap:5px;align-items:center}
-.hb-dots i{width:8px;height:8px;border-radius:50%;background:var(--track);transition:background .25s,transform .3s var(--spring)}
+/* неделя: семь тонких чёрточек; день вне расписания — пунктиром */
+.hb-dots{display:flex;gap:3px;align-items:center;margin-top:2px}
+.hb-dots i{width:12px;height:4px;border-radius:2px;background:var(--track);transition:background .25s}
 .hb-dots i.on{background:var(--c)}
-.hb-dots i.cur{box-shadow:0 0 0 1.5px var(--card),0 0 0 3px color-mix(in srgb,var(--c) 45%,transparent)}
-.hb-row.on .hb-dots i.cur{transform:scale(1.15)}
+.hb-dots i.off:not(.on){background:none;box-shadow:inset 0 0 0 1px var(--line-2)}
+.hb-dots i.cur{outline:1.5px solid color-mix(in srgb,var(--c) 45%,transparent);outline-offset:1.5px}
 
-.hb-streak{flex:none;display:inline-flex;align-items:center;gap:3px;min-width:44px;justify-content:flex-end;color:var(--text-3)}
-.hb-streak .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2}
-.hb-streak b{font:600 15px/1 var(--display);font-variant-numeric:tabular-nums}
+.hb-streak{flex:none;display:inline-flex;align-items:center;gap:4px;min-width:40px;justify-content:flex-end;color:var(--text-3)}
+.hb-streak .ic{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2}
+.hb-streak b{font:600 14px/1 var(--display);font-variant-numeric:tabular-nums}
 .hb-streak.hot{color:var(--orange)}
-.hb-streak.hot .ic{fill:color-mix(in srgb,var(--orange) 25%,transparent)}
+
+.hb-off{margin:6px 2px 0;font-size:var(--fs-xs);color:var(--text-3);line-height:1.5}
+.hb-off .link-btn{font-size:inherit;padding:0;min-height:0;color:var(--text-2);text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:2px}
+.hb-off small{font-size:inherit}
 
 /* правка: название, выше/ниже, в архив */
 .hb-list.editing .hb-row{gap:6px}
@@ -65,18 +81,16 @@
 .hb-sugg .chip:hover{border-color:var(--orange)}
 
 .hb-skel{display:flex;flex-direction:column;gap:10px}
-.hb-skel i{display:block;height:44px;border-radius:var(--r2);background:var(--track);opacity:.6;animation:hb-pulse 1.2s ease-in-out infinite alternate}
+.hb-skel i{display:block;height:40px;border-radius:var(--r2);background:var(--track);opacity:.6;animation:hb-pulse 1.2s ease-in-out infinite alternate}
 @keyframes hb-pulse{to{opacity:.3}}
 
 /* телефон: строки плотнее, точки чуть меньше */
 @media (max-width:420px){
   .hb-row{gap:10px}
-  .hb-dots{gap:4px}
-  .hb-dots i{width:7px;height:7px}
+  .hb-dots i{width:10px}
 }
 
 @media (prefers-reduced-motion: reduce){
-  .hb-check,.hb-check svg,.hb-dots i,.hb-row,.hb-tool{transition:none}
-  .hb-check[aria-pressed="true"],.hb-skel i{animation:none}
-  .hb-row.on .hb-dots i.cur{transform:none}
+  .hb-check,.hb-check::before,.hb-check svg,.hb-dots i,.hb-row,.hb-tool{transition:none}
+  .hb-check[aria-pressed="true"]::before,.hb-skel i{animation:none}
 }
