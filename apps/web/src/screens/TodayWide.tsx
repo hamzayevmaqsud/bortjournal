@@ -9,7 +9,8 @@ import { can } from '../lib/features';
 import { g } from '../lib/gender';
 import { useEffect, useRef, useState } from 'react';
 import { addDays, diffDays, DRINKS, parseDay } from '@bortjournal/core';
-import { api, type Subscription, type Today as TodayData } from '../lib/api';
+import { api, type ImportantDate, type Subscription, type Today as TodayData } from '../lib/api';
+import { useMoneyHidden } from '../lib/money';
 import { fmt, fmt1, fmt2, MONG, plural, WDF } from '../lib/format';
 import { buzz, spring, useCountUp } from '../lib/motion';
 import { Icon } from '../components/Icon';
@@ -115,6 +116,12 @@ export function TodayWide({ wide = true, data, day, today, sub, still, settings 
     toast(`Вчера серию спасла заморозка — ${fz.left ? `${plural(fz.left, 'осталась', 'осталось', 'осталось')} ${fz.left}` : 'заморозок больше нет'}`);
   }, [fz?.usedYesterday, fz?.left, data?.now.day]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // важные даты: сегодня и в ближайшие 3 дня — строкой под шапкой
+  const [dates, setDates] = useState<ImportantDate[]>([]);
+  useEffect(() => { let live = true; api<{ items: ImportantDate[] }>('/api/plans/dates').then(r => { if (live) setDates(r.items); }, () => {}); return () => { live = false; }; }, [today]);
+  const soon = data?.isToday ? dates.filter(d => d.daysLeft >= 0 && d.daysLeft <= 3).sort((a, b) => a.daysLeft - b.daysLeft) : [];
+  const [moneyHidden, setMoneyHidden] = useMoneyHidden();
+
   // смахивание шапки на телефоне: тянется за пальцем, отпущенная — листает день или возвращается
   const head = useRef<HTMLElement>(null), page = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -182,6 +189,10 @@ export function TodayWide({ wide = true, data, day, today, sub, still, settings 
 
     <DayTip data={data} today={today} onMeal={onMeal} onWater={onWater} onSteps={onSteps} onGo={onGo} onPro={onPro} />
 
+
+    {soon.length > 0 && <div className="dates-strip" role="note">{soon.map(d => <button key={d.id} type="button" className={`ds-date ${d.daysLeft === 0 ? 'is-today' : ''}`} onClick={() => onGo('plans')}>
+      <Icon name="star" /><b>{d.daysLeft === 0 ? 'Сегодня' : d.daysLeft === 1 ? 'Завтра' : `Через ${d.daysLeft} ${plural(d.daysLeft, 'день', 'дня', 'дней')}`}</b>
+      <span>{d.title}{d.years ? ` · ${d.daysLeft === 0 ? 'исполняется' : 'исполнится'} ${d.years}` : ''}</span></button>)}</div>}
 
     {sub.source === 'trial' && <button className="trial-bar" onClick={onPaywall}><Icon name="flame" /><span>Пробный Pro: <b>ещё {sub.daysLeft} {plural(sub.daysLeft ?? 0, 'день', 'дня', 'дней')}</b> — потом еда, вода, шаги, задачи, цель и статистика остаются бесплатными</span><em>Тарифы</em></button>}
     {!sub.pro && sub.ended && <button className="trial-bar" onClick={onPaywall}><Icon name="flame" /><span>Pro закончился — еда, вода, шаги, задачи, цель и статистика остаются</span><em>Продлить</em></button>}
@@ -262,12 +273,17 @@ export function TodayWide({ wide = true, data, day, today, sub, still, settings 
           // второстепенные разделы — компактными строками: одна карточка вместо четырёх
           // на телефоне «Вопросы дня» — строкой в «Остальном», на компьютере — своей плиткой
           const quizRow = !!study?.quiz?.left && has('study') && !wide, quiz = !!study?.quiz?.left && has('study') && wide;
-          const rows: Array<[string, string, string, string, () => void]> = [];
+          const rows: Array<[string, string, string, string, () => void, boolean?]> = [];
           if (quizRow) rows.push(['quiz', 'var(--quiz)', 'Вопросы дня', `${study!.quiz!.left} ${plural(study!.quiz!.left, 'вопрос', 'вопроса', 'вопросов')} на сегодня · по конспектам`, () => onPro('Вопросы дня')]);
-          if (study && !quiz && !quizRow && has('study')) rows.push(['study', 'var(--study)', 'Учёба', study.minutes ? `${study.minutes} из ${study.goal} мин сегодня` : g('сегодня ещё не занимался', 'сегодня ещё не занималась'), () => onPro('Учёба')]);
+          if (study && !quiz && !quizRow && has('study')) rows.push(['study', 'var(--study)', 'Учёба', study.minutes ? `${study.minutes} мин сегодня · цель ${study.goal}` : g('сегодня ещё не занимался', 'сегодня ещё не занималась'), () => onPro('Учёба')]);
           if (gym && has('gym')) rows.push(['gym', 'var(--gym)', 'Зал', gym.workouts.length ? gym.workouts.map(w => w.title).join(', ') : gym.plan ? `по плану: ${gym.plan.name}${gym.plan.time ? ` в ${gym.plan.time}` : ''}` : 'сегодня без тренировки', () => onPro('Зал')]);
-          if (P.budget?.configured && P.budget.leftToday !== undefined && has('budget')) rows.push(['money', 'var(--money)', 'Бюджет', P.budget.leftToday >= 0 ? `${fmt2(P.budget.leftToday)} ${P.budget.currency} можно сегодня` : `перерасход ${fmt2(-P.budget.leftToday)} ${P.budget.currency}`, () => onPro('Бюджет')]);
-          if (P.books?.reading && has('books')) rows.push(['books', 'var(--books)', 'Читаю', `${P.books.reading.title} · ${P.books.reading.pct}%${P.books.reading.todayPages ? ` · +${P.books.reading.todayPages} стр.` : ''}`, () => onPro('Книги')]);
+          if (P.budget && has('budget') && (P.budget.configured || P.budget.spentToday !== undefined)) {
+            // траты за день — первыми; лимит дня — следом, если бюджет настроен
+            const b = P.budget, cur = b.currency ?? '', spent = b.spentToday ?? 0, left = b.configured && b.leftToday !== undefined ? b.leftToday : null;
+            const parts = [spent ? `потрачено ${fmt2(spent)} ${cur}` : 'трат сегодня нет', left === null ? '' : left >= 0 ? `можно ещё ${fmt2(left)} ${cur}` : `перерасход ${fmt2(-left)} ${cur}`].filter(Boolean);
+            rows.push(['money', 'var(--money)', 'Траты', parts.join(' · '), () => onPro('Бюджет'), true]);
+          }
+          if (P.books?.reading && has('books')) rows.push(['books', 'var(--books)', 'Чтение', `${P.books.reading.todayPages ? `+${P.books.reading.todayPages} стр. сегодня · ` : ''}${P.books.reading.title} · ${P.books.reading.pct}%`, () => onPro('Книги')]);
           return <>
             {quiz && <section id="today-quiz" className={`wc solid s-orange c-study t-quiz ${rows.length ? '' : 'solo'}`} style={{ ['--i' as string]: 5 }}>
               <div className="card-head"><h2>Вопросы дня</h2><div className="card-actions"><button className="btn-accent" onClick={() => onPro('Вопросы дня')}>Ответить</button></div></div>
@@ -275,9 +291,10 @@ export function TodayWide({ wide = true, data, day, today, sub, still, settings 
               <p className="card-note">{study!.quiz!.total > study!.quiz!.left ? `${g('Уже ответил', 'Уже ответила')} на ${study!.quiz!.total - study!.quiz!.left}` : 'По твоим конспектам'}</p>
             </section>}
             {rows.length > 0 && <section id="today-more" className={`wc c-more t-more ${quiz ? 'with-quiz' : ''}`} style={{ ['--i' as string]: 6 }}>
-              <div className="card-head"><h2>Остальное сегодня</h2></div>
-              <div className="today-rows">{rows.map(([ic, c, name, sum, go]) => <button key={ic} className="today-row" onClick={go}>
-                <span className="chip-ic" style={{ ['--c' as string]: c }}><Icon name={ic} /></span><span className="mid"><b>{name}</b><small>{sum}</small></span><Icon name="chev" className="ic chev" /></button>)}</div>
+              <div className="card-head"><h2>Остальное сегодня</h2>{rows.some(r => r[5]) && <div className="card-actions">
+                <button type="button" className="link-btn eye-btn" onClick={() => setMoneyHidden(!moneyHidden)} aria-pressed={moneyHidden} aria-label={moneyHidden ? 'Показать суммы' : 'Скрыть суммы'} title={moneyHidden ? 'Показать суммы' : 'Скрыть суммы'}><Icon name={moneyHidden ? 'eyeOff' : 'eye'} /></button></div>}</div>
+              <div className="today-rows">{rows.map(([ic, c, name, sum, go, money]) => <button key={ic} className="today-row" onClick={go}>
+                <span className="chip-ic" style={{ ['--c' as string]: c }}><Icon name={ic} /></span><span className="mid"><b>{name}</b><small className={money && moneyHidden ? 'money-blur' : undefined}>{sum}</small></span><Icon name="chev" className="ic chev" /></button>)}</div>
             </section>}
             {!rows.length && !quiz && !sub.pro && <section className="wc solid s-navy pro-teaser c-teaser t-more" style={{ ['--i' as string]: 6 }}>
               <div><span className="lock">PRO</span><h3>Зал, учёба, бюджет, книги</h3><p className="card-note">Фото еды с подсчётом ИИ, цели на год и повторы. Бери весь Pro или только нужные разделы — со скидкой за набор.</p></div>
