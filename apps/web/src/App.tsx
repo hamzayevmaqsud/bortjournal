@@ -390,8 +390,11 @@ export function App() {
   // «Сегодня» — гостю демо и новичку сразу после анкеты; остальные страницы — гостю демо при первом заходе
   const [tour, setTour] = useState<TourId | null>(null);
   const store = (k: string, v?: string) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { /* без памяти */ } return null; };
-  const startTour = (id: TourId) => { if (tour || !me) return; close(); store(tourKey(me.username, id), '1'); setTour(id); };
-  const tourHere = () => { if (isTour(tab)) startTour(tab); else { go('today'); startTour('today'); } };
+  // обучение привязано к разделу, где его начали: ушли в другой раздел — оно закрывается, а не висит поверх чужого экрана
+  const tourTab = useRef(tab);
+  const startTour = (id: TourId, on = tab) => { if (tour || !me) return; close(); store(tourKey(me.username, id), '1'); tourTab.current = on; setTour(id); };
+  const tourHere = () => { if (isTour(tab)) startTour(tab); else { go('today'); startTour('today', 'today'); } };
+  useEffect(() => { if (tour && tab !== tourTab.current) setTour(null); }, [tab, tour]);
   useEffect(() => {
     // сам запускается только тур «Сегодня»; остальные страницы — по «?», когда человек сам захочет
     if (!me || !data || tour || sheetOpen || tab !== 'today') return;
