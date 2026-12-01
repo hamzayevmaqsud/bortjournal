@@ -14,7 +14,7 @@
 .np-goals{display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 16px 0 12px;border-radius:999px;font:700 14px var(--sans);color:var(--orange-ink);
   background:linear-gradient(120deg,color-mix(in srgb,var(--orange) 16%,var(--card)),color-mix(in srgb,var(--quiz) 20%,var(--card)));
   box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--orange) 38%,transparent);transition:box-shadow .2s,transform .2s var(--spring),background .2s,color .2s}
-.np-goals .gl{width:19px;height:19px;--gsw:1.8px}
+.np-goals .gl{width:19px;height:19px;--gsw:2}
 .np-goals:hover{box-shadow:inset 0 0 0 1.5px var(--orange);transform:translateY(-1px)}
 .np-goals:active{transform:scale(.96)}
 .np-goals.on{background:var(--navy);color:var(--on-navy);box-shadow:none}
@@ -47,8 +47,7 @@
   box-shadow:var(--sh1),inset 0 0 0 1px color-mix(in srgb,var(--orange) 16%,transparent)}
 .gs-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .gs-badge{flex:none;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--fill-orange),color-mix(in srgb,var(--fill-orange) 65%,var(--quiz)));box-shadow:0 6px 14px -8px var(--fill-orange)}
-.gs-badge .gl{width:22px;height:22px;--gsw:1.9px}
-.gs-badge .gl .gt *{fill:#fff;fill-opacity:.3}
+.gs-badge .gl{width:22px;height:22px;--gsw:2}
 .gs-head h2{margin:0;font:800 20px/1.1 var(--display);letter-spacing:-.01em}
 .gs-head small{font-size:13px;color:var(--text-2)}
 .gs-all{margin-left:auto;display:inline-flex;align-items:center;gap:2px;padding:6px 4px 6px 10px;border-radius:999px;font-weight:700;font-size:14px;color:var(--orange-ink)}
@@ -252,7 +251,7 @@
 .cr-tile .mid b{font:700 17px/1.2 var(--display);letter-spacing:-.005em}
 .cr-tile .mid small{font-size:13px;line-height:1.35;color:var(--text-2);white-space:normal;overflow:visible}
 .cr-ic{flex:none;width:48px;height:48px;border-radius:15px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 15%,var(--card));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 26%,transparent)}
-.cr-ic .gl{width:30px;height:30px;--gsw:2px}
+.cr-ic .gl{width:26px;height:26px;--gsw:1.9}
 .cr-plus{position:absolute;top:14px;right:14px;width:28px;height:28px;padding:5px;border-radius:50%;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);stroke-width:2.4;transition:background .2s,color .2s,transform .3s var(--spring)}
 .cr-tile:hover .cr-plus{background:var(--c);color:#fff;transform:rotate(90deg)}
 @media (max-width:360px){ .cr-tile{min-height:128px;padding:14px 12px 12px} .cr-tile .mid small{font-size:12px} }
@@ -274,7 +273,7 @@
 
 .ic-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px}
 .ic-opt{height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--field);display:grid;place-items:center;color:var(--text-2);overflow:hidden;transition:border-color .2s,background .2s,color .2s}
-.ic-opt .gl{width:27px;height:27px;--gsw:1.8px}
+.ic-opt .gl{width:22px;height:22px;--gsw:1.9}
 .ic-opt .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .ic-opt:hover{border-color:var(--c)}
 .ic-opt.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--card));color:var(--c)}
