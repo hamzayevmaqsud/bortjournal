@@ -42,15 +42,30 @@
 @keyframes np-sheen{0%{transform:translateX(-120%)}60%,100%{transform:translateX(120%)}}
 
 /* ---------- полоса целей ---------- */
-.gs{position:relative;display:flex;flex-direction:column;gap:12px;padding:16px 18px 18px;border-radius:var(--r3);overflow:hidden;
+.gs{position:relative;display:flex;flex-direction:column;gap:0;padding:8px 10px 8px 8px;border-radius:var(--r3);overflow:hidden;
   background:radial-gradient(120% 140% at 0% 0%,color-mix(in srgb,var(--orange) 13%,var(--card)) 0%,var(--card) 55%),var(--card);
   box-shadow:var(--sh1),inset 0 0 0 1px color-mix(in srgb,var(--orange) 16%,transparent)}
-.gs-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.gs-badge{flex:none;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--fill-orange),color-mix(in srgb,var(--fill-orange) 65%,var(--quiz)));box-shadow:0 6px 14px -8px var(--fill-orange)}
-.gs-badge .gl{width:22px;height:22px;--gsw:2}
-.gs-head h2{margin:0;font:800 20px/1.1 var(--display);letter-spacing:-.01em}
-.gs-head small{font-size:13px;color:var(--text-2)}
-.gs-all{margin-left:auto;display:inline-flex;align-items:center;gap:2px;padding:6px 4px 6px 10px;border-radius:999px;font-weight:700;font-size:14px;color:var(--orange-ink)}
+.gs-head{display:flex;align-items:center;gap:6px}
+/* свёрнутая строка — сама кнопка: значок, «Цели», итог, четыре точки периодов, шеврон */
+.gs-tog{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:4px 10px 4px 4px;border-radius:14px;text-align:left;color:inherit;transition:background .2s}
+.gs-tog:hover{background:color-mix(in srgb,var(--orange) 7%,transparent)}
+.gs-tog:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.gs-name{font:800 18px/1.1 var(--display);letter-spacing:-.01em}
+.gs-tog small{min-width:0;font-size:13px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gs-dots{display:flex;gap:5px;margin-left:auto;flex:none}
+.gs-dots i{width:10px;height:10px;border-radius:50%;background:conic-gradient(var(--c) var(--p),color-mix(in srgb,var(--c) 22%,var(--track)) 0)}
+.gs-dots i.full{background:var(--c)}
+.gs-dots i.none{background:none;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 45%,transparent)}
+.gs-chev{flex:none;width:16px;height:16px;color:var(--text-3);transform:rotate(90deg);transition:transform .3s var(--ease)}
+.gs.open .gs-chev{transform:rotate(-90deg)}
+/* плитки раскрываются по высоте: сетка 0fr → 1fr */
+.gs-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .32s var(--ease)}
+.gs.open .gs-body{grid-template-rows:1fr}
+.gs-in{min-height:0;overflow:hidden}
+.gs-in .gs-row{padding:8px 2px 4px 4px}
+.gs-badge{flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--fill-orange),color-mix(in srgb,var(--fill-orange) 65%,var(--quiz)));box-shadow:0 6px 14px -8px var(--fill-orange)}
+.gs-badge .gl{width:20px;height:20px;--gsw:2}
+.gs-all{flex:none;display:inline-flex;align-items:center;gap:2px;padding:6px 4px 6px 10px;border-radius:999px;font-weight:700;font-size:14px;color:var(--orange-ink)}
 .gs-all .ic{width:16px;height:16px}
 .gs-all:hover{background:color-mix(in srgb,var(--orange) 10%,transparent)}
 .gs-all:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
@@ -84,12 +99,12 @@
 @media (max-width:1100px){ .gs-row{grid-template-columns:repeat(2,minmax(0,1fr))} }
 /* телефон: плитки лентой с прокруткой и привязкой */
 @media (max-width:640px){
-  .gs{padding:14px 0 14px;gap:10px}
-  .gs-head{padding:0 14px}
-  .gs-head small{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 0}
-  .gs-head h2{font-size:19px}
-  .gs-all{margin-left:0}
-  .gs-row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 14px;padding:2px 14px 4px;scrollbar-width:none}
+  .gs{padding:6px 6px 6px 4px}
+  .gs-tog{gap:8px;padding-right:6px}
+  .gs-tog small{flex:1 1 0}
+  .gs-dots{gap:4px}
+  .gs-all{font-size:13px;padding-left:6px}
+  .gs-in .gs-row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 10px;padding:8px 10px 6px;margin:0 -6px 0 -4px;scrollbar-width:none}
   .gs-row::-webkit-scrollbar{display:none}
   .gs-t{flex:0 0 72%;scroll-snap-align:start}
 }
@@ -206,7 +221,7 @@
 .dt-next:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
 .dt-add{display:inline-flex;align-items:center;gap:6px;margin:0 0 8px}
 .dt-add .ic{width:16px;height:16px}
-@media (prefers-reduced-motion: reduce){ .leaf{transition:none} .leaf:hover{transform:none} }
+@media (prefers-reduced-motion: reduce){ .gs-body,.gs-chev{transition:none} .leaf{transition:none} .leaf:hover{transform:none} }
 .dt-list{list-style:none;margin:0;padding:0}
 .dt-list li+li{border-top:1px solid var(--line)}
 .dt-row{display:flex;align-items:center;gap:12px;width:100%;padding:8px 2px;text-align:left;color:inherit;border-radius:8px}

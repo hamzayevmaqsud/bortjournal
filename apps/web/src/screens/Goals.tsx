@@ -136,32 +136,43 @@ const SHORT: Record<PeriodKind, (k: string) => string> = {
   quarter: k => `${k.split('-Q')[1]} квартал`, year: k => `${k} год`,
 };
 /**
- * Полоса целей на «Стене»: четыре плитки текущих периодов — кольцо среднего прогресса, «2 из 3», первая незакрытая цель.
- * Плитка открывает полный вид целей на этом периоде. Без набора — одна строка с PRO.
+ * Полоса целей на «Стене»: по умолчанию свёрнута в одну строку («Цели», «2 из 4 выполнены», четыре точки периодов).
+ * Нажатие раскрывает четыре плитки текущих периодов — кольцо среднего прогресса, «2 из 3», первая незакрытая цель;
+ * открыта или нет — запоминается на устройстве. Плитка открывает полный вид целей на этом периоде. Без набора — одна строка с PRO.
  */
+const GS_KEY = 'lumi.plans.goalsOpen';
 export function GoalsStrip({ today, sub, version, onOpen, onPro }: { today: string; sub: Subscription; version: number; onOpen: (k: PeriodKind) => void; onPro: (what: string) => void }) {
   const pro = can(sub, 'plans'), [goals, setGoals] = useState<Goal[] | null>(null);
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem(GS_KEY) === '1'; } catch { return false; } });
+  const flip = () => { const o = !open; setOpen(o); buzz(6); try { localStorage.setItem(GS_KEY, o ? '1' : '0'); } catch { /* приватный режим */ } };
   useEffect(() => { if (pro) api<{ items: Goal[] }>(`/api/plans/goals?from=${today}&to=${today}`).then(r => setGoals(r.items), () => setGoals([])); }, [pro, today, version]);
   if (!pro) return <button className="gs gs-lock" onClick={() => onPro('Цели и повторы')}>
     <span className="gs-badge"><Glyph name="goal" /></span><span className="mid"><b>Цели на неделю, месяц, квартал и год</b><small>прогресс считается по задачам сам</small></span><span className="lock">PRO</span></button>;
   const all = goals ?? [], doneAll = all.filter(g => g.done || g.progress >= 100).length;
-  return <section className="gs" aria-labelledby="gs-h" data-tour="plans-goals">
+  const per = PERIOD_KINDS.map(k => {
+    const key = periodKey(k, today), gs = all.filter(g => g.period === k && g.periodKey === key);
+    const pct = gs.length ? Math.round(gs.reduce((a, g) => a + (g.done ? 100 : g.progress), 0) / gs.length) : 0, dn = gs.filter(g => g.done || g.progress >= 100).length;
+    return { k, key, gs, pct, dn, next: gs.find(g => !g.done && g.progress < 100) ?? gs[0] };
+  });
+  const summary = all.length ? `${doneAll} из ${all.length} ${plural(all.length, 'выполнена', 'выполнены', 'выполнено')}` : 'поставь первую — на неделю или на год';
+  return <section className={`gs ${open ? 'open' : ''}`} aria-labelledby="gs-h" data-tour="plans-goals">
     <header className="gs-head">
-      <span className="gs-badge"><Glyph name="goal" /></span>
-      <h2 id="gs-h">Цели</h2>
-      <small>{all.length ? `${doneAll} из ${all.length} ${plural(all.length, 'выполнена', 'выполнены', 'выполнено')}` : 'поставь первую — на неделю или на год'}</small>
+      <button className="gs-tog" onClick={flip} aria-expanded={open} aria-controls="gs-body">
+        <span className="gs-badge"><Glyph name="goal" /></span>
+        <b className="gs-name" id="gs-h">Цели</b>
+        <small>{summary}</small>
+        <span className="gs-dots" aria-hidden="true">{per.map(p => <i key={p.k} className={p.gs.length ? (p.pct >= 100 ? 'full' : '') : 'none'} style={{ ['--c' as string]: PC[p.k], ['--p' as string]: `${p.pct}%` }} title={PERIOD_NAMES[p.k]} />)}</span>
+        <Icon name="chev" className="ic gs-chev" />
+      </button>
       <button className="gs-all" onClick={() => onOpen('week')}>Все цели<Icon name="chev" /></button>
     </header>
-    <div className="gs-row">{PERIOD_KINDS.map(k => {
-      const key = periodKey(k, today), gs = all.filter(g => g.period === k && g.periodKey === key);
-      const pct = gs.length ? Math.round(gs.reduce((a, g) => a + (g.done ? 100 : g.progress), 0) / gs.length) : 0, dn = gs.filter(g => g.done || g.progress >= 100).length;
-      const next = gs.find(g => !g.done && g.progress < 100) ?? gs[0];
+    <div className="gs-body" id="gs-body" inert={!open}><div className="gs-in"><div className="gs-row">{per.map(({ k, key, gs, pct, dn, next }) => {
       return <button key={k} className={`gs-t ${gs.length ? '' : 'empty'}`} style={{ ['--c' as string]: PC[k] }} onClick={() => { buzz(6); onOpen(k); }}
         aria-label={`${PERIOD_NAMES[k]}: ${gs.length ? `${dn} из ${gs.length}, ${pct}%` : 'целей нет'}`}>
         <span className="gs-top"><span className="gs-k">{PERIOD_NAMES[k]}</span><span className="gs-p">{SHORT[k](key)}</span></span>
         {gs.length ? <span className="gs-mid"><span className="gs-ring"><Arc size={44} sw={5} color={PC[k]} p={pct / 100} /><em>{pct >= 100 ? <Icon name="check" /> : <>{pct}<small>%</small></>}</em></span>
           <span className="gs-txt"><b>{dn} из {gs.length}</b><small>{next ? next.title : ''}</small></span></span>
           : <span className="gs-mid gs-add"><Icon name="plus" />Поставить цель</span>}
-      </button>; })}</div>
+      </button>; })}</div></div></div>
   </section>;
 }
