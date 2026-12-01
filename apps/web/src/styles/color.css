@@ -48,7 +48,8 @@ body:has(.lw-scene){background:var(--bg)}
 .tab[data-tab="today"]{--tc:var(--orange)}.tab[data-tab="plans"]{--tc:var(--orange)}.tab[data-tab="food"]{--tc:var(--food)}
 .tab[data-tab="study"]{--tc:var(--study)}.tab[data-tab="gym"]{--tc:var(--gym)}.tab[data-tab="budget"]{--tc:var(--money)}
 .tab[data-tab="books"]{--tc:var(--books)}.tab[data-tab="goal"]{--tc:var(--quiz)}.tab[data-tab="stats"]{--tc:var(--water)}.tab[data-tab="more"]{--tc:var(--steps)}
-.app .tab[aria-current="page"][data-tab]{color:var(--tc)}
+/* подпись активной вкладки — цвет раздела, подмешанный к тексту: читается и на светлом, и на тёмном фоне */
+.app .tab[aria-current="page"][data-tab]{color:color-mix(in srgb,var(--tc) 78%,var(--text))}
 .app .tab[aria-current="page"][data-tab] .pill{background:color-mix(in srgb,var(--tc) 16%,transparent)}
 
 @media (prefers-reduced-motion:reduce){body{transition:none}}
