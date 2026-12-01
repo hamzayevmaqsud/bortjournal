@@ -96,7 +96,7 @@ function wrap(c: CanvasRenderingContext2D, text: string, x: number, y: number, w
 /** карточка недели в PNG: цвета — из текущей темы, шрифты — после загрузки */
 export async function drawWeek(w: Week): Promise<Blob> {
   const css = getComputedStyle(document.documentElement), v = (k: string, d: string) => css.getPropertyValue(k).trim() || d;
-  const bg = v('--card', '#FBF4E6'), text = v('--text', '#2B3445'), text2 = v('--text-2', '#665F50'), accent = v('--orange', '#B9501F'), good = v('--good', '#3C5B38'), track = v('--track', '#E6D8C0'), line = v('--line-2', 'rgba(46,58,78,.18)');
+  const bg = v('--card', '#FFFFFF'), text = v('--text', '#14203A'), text2 = v('--text-2', '#4A5770'), accent = v('--orange', '#C24E16'), good = v('--good', '#2F6B3A'), track = v('--track', '#E2E7EE'), line = v('--line-2', 'rgba(20,32,58,.16)');
   const SERIF = '"Playfair Display", Georgia, serif', NUM = 'Rubik, system-ui, sans-serif';
   try { await Promise.all(['600 64px "Playfair Display"', '500 40px "Playfair Display"', '800 200px Rubik', '700 60px Rubik', '500 30px Rubik'].map(f => document.fonts.load(f))); } catch { /* без шрифтов — запасные */ }
   await document.fonts.ready;

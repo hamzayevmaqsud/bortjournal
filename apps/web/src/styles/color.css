@@ -2,28 +2,28 @@
    Небо — единственный смелый ход: верх приложения в цвет неба за окном (lib/sky.ts ставит <html data-sky>).
    Всё остальное спокойно: лёгкий оттенок раздела у карточек, цветная точка у заголовка, вкладка — в цвет раздела. */
 
-/* небо: верхний цвет, середина и свечение (солнце, луна) — светлая тема */
-:root{--sky:#EAD9C3;--sky-2:#EEE0CB;--glow:rgba(255,236,200,.5)}
-:root[data-sky="dawn"]{--sky:#F5CDB6;--sky-2:#F2DCC8;--glow:rgba(255,196,150,.55)}
-:root[data-sky="day"]{--sky:#C9DCDD;--sky-2:#E3E2D2;--glow:rgba(255,252,236,.6)}
-:root[data-sky="golden"]{--sky:#F0C48B;--sky-2:#F1DBB8;--glow:rgba(255,190,100,.55)}
-:root[data-sky="dusk"]{--sky:#DFB2B4;--sky-2:#E8D1C8;--glow:rgba(238,150,120,.45)}
-:root[data-sky="night"]{--sky:#C3C4DA;--sky-2:#DDD6D3;--glow:rgba(200,205,255,.4)}
+/* небо: верхний цвет, середина и свечение — светлая тема: холодное небо над морем, тёплое только свечение (солнце, луна, маяк) */
+:root{--sky:#DCE5F0;--sky-2:#E6EBF2;--glow:rgba(255,240,215,.5)}
+:root[data-sky="dawn"]{--sky:#EBD9D6;--sky-2:#E8E6EC;--glow:rgba(255,196,150,.5)}
+:root[data-sky="day"]{--sky:#CFE1EE;--sky-2:#E1E8F0;--glow:rgba(255,252,236,.6)}
+:root[data-sky="golden"]{--sky:#EEDCC2;--sky-2:#E7E6E6;--glow:rgba(255,190,100,.5)}
+:root[data-sky="dusk"]{--sky:#D9D3E6;--sky-2:#E3E4EE;--glow:rgba(238,160,130,.4)}
+:root[data-sky="night"]{--sky:#C8D0E6;--sky-2:#DDE2EC;--glow:rgba(200,210,255,.4)}
 
-/* тёмная тема: то же небо, но ночное по яркости */
-:root[data-theme="dark"]{--sky:#2A2620;--sky-2:#211E19;--glow:rgba(255,200,140,.08)}
-:root[data-theme="dark"][data-sky="dawn"]{--sky:#3A2924;--sky-2:#26201C;--glow:rgba(255,160,120,.12)}
-:root[data-theme="dark"][data-sky="day"]{--sky:#1F3036;--sky-2:#1E2222;--glow:rgba(200,230,240,.08)}
-:root[data-theme="dark"][data-sky="golden"]{--sky:#3B2D1B;--sky-2:#252019;--glow:rgba(255,180,90,.14)}
-:root[data-theme="dark"][data-sky="dusk"]{--sky:#382330;--sky-2:#241D20;--glow:rgba(230,120,120,.12)}
-:root[data-theme="dark"][data-sky="night"]{--sky:#1A2036;--sky-2:#1B1B21;--glow:rgba(170,180,255,.12)}
+/* тёмная тема: ночное море — синие оттенки без бурого */
+:root[data-theme="dark"]{--sky:#16233A;--sky-2:#111A2C;--glow:rgba(255,170,90,.08)}
+:root[data-theme="dark"][data-sky="dawn"]{--sky:#262840;--sky-2:#141C2E;--glow:rgba(255,150,110,.12)}
+:root[data-theme="dark"][data-sky="day"]{--sky:#13293D;--sky-2:#101A2B;--glow:rgba(190,225,255,.08)}
+:root[data-theme="dark"][data-sky="golden"]{--sky:#202838;--sky-2:#121A2B;--glow:rgba(255,170,80,.14)}
+:root[data-theme="dark"][data-sky="dusk"]{--sky:#232241;--sky-2:#13192C;--glow:rgba(230,120,140,.12)}
+:root[data-theme="dark"][data-sky="night"]{--sky:#0F1C38;--sky-2:#0C1426;--glow:rgba(170,190,255,.14)}
 @media (prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){--sky:#2A2620;--sky-2:#211E19;--glow:rgba(255,200,140,.08)}
-  :root:not([data-theme="light"])[data-sky="dawn"]{--sky:#3A2924;--sky-2:#26201C;--glow:rgba(255,160,120,.12)}
-  :root:not([data-theme="light"])[data-sky="day"]{--sky:#1F3036;--sky-2:#1E2222;--glow:rgba(200,230,240,.08)}
-  :root:not([data-theme="light"])[data-sky="golden"]{--sky:#3B2D1B;--sky-2:#252019;--glow:rgba(255,180,90,.14)}
-  :root:not([data-theme="light"])[data-sky="dusk"]{--sky:#382330;--sky-2:#241D20;--glow:rgba(230,120,120,.12)}
-  :root:not([data-theme="light"])[data-sky="night"]{--sky:#1A2036;--sky-2:#1B1B21;--glow:rgba(170,180,255,.12)}
+  :root:not([data-theme="light"]){--sky:#16233A;--sky-2:#111A2C;--glow:rgba(255,170,90,.08)}
+  :root:not([data-theme="light"])[data-sky="dawn"]{--sky:#262840;--sky-2:#141C2E;--glow:rgba(255,150,110,.12)}
+  :root:not([data-theme="light"])[data-sky="day"]{--sky:#13293D;--sky-2:#101A2B;--glow:rgba(190,225,255,.08)}
+  :root:not([data-theme="light"])[data-sky="golden"]{--sky:#202838;--sky-2:#121A2B;--glow:rgba(255,170,80,.14)}
+  :root:not([data-theme="light"])[data-sky="dusk"]{--sky:#232241;--sky-2:#13192C;--glow:rgba(230,120,140,.12)}
+  :root:not([data-theme="light"])[data-sky="night"]{--sky:#0F1C38;--sky-2:#0C1426;--glow:rgba(170,190,255,.14)}
 }
 
 /* небо стоит, контент едет по нему; свечение — справа сверху, как солнце или луна над горизонтом */
@@ -53,3 +53,6 @@ body:has(.lw-scene){background:var(--bg)}
 .app .tab[aria-current="page"][data-tab] .pill{background:color-mix(in srgb,var(--tc) 16%,transparent)}
 
 @media (prefers-reduced-motion:reduce){body{transition:none}}
+/* ночь «Маяка»: подложка вкладки — приподнятое море с каплей цвета раздела, а не цвет раздела на тёмном (оранжевый на синем буреет) */
+:root:not([data-look])[data-theme="dark"] .app .tab[aria-current="page"][data-tab] .pill{background:color-mix(in srgb,var(--tc) 10%,var(--orange-soft))}
+@media (prefers-color-scheme:dark){:root:not([data-look]):not([data-theme="light"]) .app .tab[aria-current="page"][data-tab] .pill{background:color-mix(in srgb,var(--tc) 10%,var(--orange-soft))}}
