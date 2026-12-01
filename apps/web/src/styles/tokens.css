@@ -3,17 +3,17 @@
 :root{
   --bg:#EFE3CE; --card:#FBF4E6; --field:#FFFAF1; --track:#E6D8C0;
   --line:rgba(46,58,78,.10); --line-2:rgba(46,58,78,.18);
-  --text:#2B3445; --text-2:#665F50; --text-3:#6B614F;
+  --text:#2B3445; --text-2:#665F50; --text-3:#615847;
   --navy:#2F3B4F; --on-navy:#FBF4E6;
   --orange:#B9501F; --orange-soft:#F4D4BE; --orange-ink:#9E3F14;
   /* заливки под белым текстом — контраст не ниже 4,5:1 в обеих темах */
   --fill-orange:#AE4A1B; --fill-water:#2775B0; --fill-gym:#3C5B38; --fill-bad:#B8432E; --fill-study:#2F3B4F; --fill-books:#7A4B2A;
-  --food:#B9501F; --water:#2775B0; --steps:#4D7B78; --study:#2F3B4F; --gym:#3C5B38; --money:#2E6B57; --books:#7A4B2A; --quiz:#B5891E;
-  --good:#3C5B38; --bad:#B8432E; --bad-soft:#F3C8BB; --mustard:#CFA232;
+  --food:#B9501F; --water:#236CA4; --steps:#44706D; --study:#2F3B4F; --gym:#3C5B38; --money:#2E6B57; --books:#7A4B2A; --quiz:#856412;
+  --good:#3C5B38; --bad:#A93D29; --bad-soft:#F8DCD2; --mustard:#CFA232;
   --sage:#C8D8BD; --on-sage:#3C5B38; --peach:#F4D4BE; --on-peach:#8E2F22; --on-mustard:#2B3445; --water-on-navy:#6FB4EA;
   --mustard-solid:#CFA232;
-  --c-kcal:#D9622B; --c-prot:#3F6FB5; --c-fat:#B07D0A; --c-carb:#1F9473; --c-water:#2A7FB8; --c-caf:#5A3A22; --c-fiber:#6B8E23; --c-sugar:#C2185B; --c-salt:#5F6B7A;
-  --st-good:#3C7A3A; --st-warn:#B5891E; --st-bad:#C0392B;
+  --c-kcal:#D9622B; --c-prot:#3F6FB5; --c-fat:#B07D0A; --c-carb:#1F9473; --c-water:#2470A6; --c-caf:#5A3A22; --c-fiber:#6B8E23; --c-sugar:#C2185B; --c-salt:#5F6B7A;
+  --st-good:#3C7A3A; --st-warn:#856412; --st-bad:#B23427;
   --display:'Rubik',system-ui,sans-serif; --sans:'Onest',system-ui,-apple-system,'Segoe UI',sans-serif;
   --r1:10px; --r2:14px; --r3:20px; --r4:28px;
   --sh1:0 1px 0 rgba(46,58,78,.05); --sh2:0 6px 18px rgba(46,58,78,.10); --sh3:0 -12px 40px rgba(35,42,56,.22);
@@ -28,11 +28,11 @@
   color-scheme:dark;
   --bg:#1B1915; --card:#25221D; --field:#2D2924; --track:#3A352E;
   --line:rgba(251,244,230,.08); --line-2:rgba(251,244,230,.15);
-  --text:#F3EADA; --text-2:#B8AD9A; --text-3:#9A8F7F;
+  --text:#F3EADA; --text-2:#B8AD9A; --text-3:#A99E8D;
   --navy:#2C3546; --on-navy:#F3EADA;
   --orange:#E5733C; --orange-soft:#4A2E20; --orange-ink:#F2A26F; --fill-orange:#A94C1D; --fill-water:#2F6FA8; --fill-gym:#44663F; --fill-bad:#B04A33; --fill-study:#45557A; --fill-books:#8A5530;
   --food:#E5733C; --water:#5AA6E0; --steps:#6FA9A4; --study:#9AAACB; --gym:#7FA877; --money:#5DAA8A; --books:#C08A5E; --quiz:#D9B04A;
-  --good:#7FA877; --bad:#E07A62; --bad-soft:#4A2620; --mustard:#D9B04A;
+  --good:#7FA877; --bad:#E8866F; --bad-soft:#4A2620; --mustard:#D9B04A;
   --sage:#2E3A2B; --on-sage:#B9D3AE; --peach:#3F2A21; --on-peach:#F2C2A6; --on-mustard:#17130B; --water-on-navy:#6FB4EA; --mustard-solid:#A57F22;
   --c-kcal:#E5733C; --c-prot:#6E9BE0; --c-fat:#D9A93A; --c-carb:#3DBB95; --c-water:#5AA6E0; --c-caf:#B58A63; --c-fiber:#94B84A; --c-sugar:#E8649A; --c-salt:#9AA7B8;
   --st-good:#7FBF6E; --st-warn:#E0B44A; --st-bad:#EA7A62;
@@ -42,11 +42,11 @@
   color-scheme:dark;
   --bg:#1B1915; --card:#25221D; --field:#2D2924; --track:#3A352E;
   --line:rgba(251,244,230,.08); --line-2:rgba(251,244,230,.15);
-  --text:#F3EADA; --text-2:#B8AD9A; --text-3:#9A8F7F;
+  --text:#F3EADA; --text-2:#B8AD9A; --text-3:#A99E8D;
   --navy:#2C3546; --on-navy:#F3EADA;
   --orange:#E5733C; --orange-soft:#4A2E20; --orange-ink:#F2A26F; --fill-orange:#A94C1D; --fill-water:#2F6FA8; --fill-gym:#44663F; --fill-bad:#B04A33; --fill-study:#45557A; --fill-books:#8A5530;
   --food:#E5733C; --water:#5AA6E0; --steps:#6FA9A4; --study:#9AAACB; --gym:#7FA877; --money:#5DAA8A; --books:#C08A5E; --quiz:#D9B04A;
-  --good:#7FA877; --bad:#E07A62; --bad-soft:#4A2620; --mustard:#D9B04A;
+  --good:#7FA877; --bad:#E8866F; --bad-soft:#4A2620; --mustard:#D9B04A;
   --sage:#2E3A2B; --on-sage:#B9D3AE; --peach:#3F2A21; --on-peach:#F2C2A6; --on-mustard:#17130B; --water-on-navy:#6FB4EA; --mustard-solid:#A57F22;
   --c-kcal:#E5733C; --c-prot:#6E9BE0; --c-fat:#D9A93A; --c-carb:#3DBB95; --c-water:#5AA6E0; --c-caf:#B58A63; --c-fiber:#94B84A; --c-sugar:#E8649A; --c-salt:#9AA7B8;
   --st-good:#7FBF6E; --st-warn:#E0B44A; --st-bad:#EA7A62;
