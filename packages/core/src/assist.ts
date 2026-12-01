@@ -10,7 +10,8 @@ import type { RepeatRule } from './periods.js';
 
 /* ---------- действия: что помощник предлагает записать ---------- */
 export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
-export interface MealItem { name: string; grams: number; kcal: number; protein: number; fat: number; carbs: number; fiber?: number; sugar?: number; salt?: number }
+/** unknown — в справочнике не нашлось: калории нужно оценить вручную */
+export interface MealItem { name: string; grams: number; kcal: number; protein: number; fat: number; carbs: number; fiber?: number; sugar?: number; salt?: number; unknown?: boolean }
 export type AssistAction =
   | { type: 'task'; title: string; day: string | null; time: string | null; minutes: number | null; note: string | null; subtasks: string[]; repeat: RepeatRule | null }
   | { type: 'note'; text: string }
@@ -173,16 +174,4 @@ export function suggestFromActions(text: string, context: AssistContext, actions
   return out;
 }
 
-/* ---------- без ИИ: разбор фразы своими силами ---------- */
-/** список → задача с подзадачами; повтор/когда → задача; остальное — заметка (как «Запись голосом» без ключа) */
-export function localActions(text: string, today: string): AssistAction[] {
-  const t = text.trim(); if (!t) return [];
-  const list = detectList(t);
-  if (list) return [{ type: 'task', title: list.title, day: null, time: null, minutes: null, note: null, subtasks: list.items, repeat: null }];
-  const w = parseWhen(t, today);
-  if (w.repeat || w.day || w.time) {
-    const day = w.repeat ? null : w.day ?? (w.time ? today : null);
-    return [{ type: 'task', title: cap(w.title).slice(0, 200), day, time: w.time, minutes: null, note: null, subtasks: [], repeat: w.repeat ?? null }];
-  }
-  return [{ type: 'note', text: t.slice(0, 4000) }];
-}
+/* без ИИ: разбор фразы своими силами — localParse / localActions в assist-local.ts */
