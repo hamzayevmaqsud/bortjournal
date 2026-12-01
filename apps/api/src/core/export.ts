@@ -14,7 +14,7 @@ import { checksOk, importState } from './legacy-import.js';
 import type { ImportCheck, LegacyState } from './module.js';
 
 // без секретов и служебного: сессии, ключи уведомлений, токены интеграций, связи с календарём
-const SKIP = new Set(['sessions', 'push_subscriptions', 'users', 'raw_samples', 'integrations', 'api_tokens', 'gcal_links']);
+const SKIP = new Set(['sessions', 'push_subscriptions', 'users', 'raw_samples', 'integrations', 'api_tokens', 'gcal_links', 'telegram_links']);
 
 export async function exportRoutes(app: FastifyInstance, { db }: { db: DB }) {
   app.get('/api/export', { preHandler: requireUser }, async (req, reply) => {

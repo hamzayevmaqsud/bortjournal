@@ -56,6 +56,34 @@ details — подробности, если они не влезли в title, 
   return { heard, kind, title, day, time, details: String(out?.details ?? '').trim().slice(0, 2000) || null };
 }
 
+export type CaptureResult = { kind: 'task'; heard: string; task: { id: string; title: string; day: string | null; time: string | null }; message: string; why: string }
+  | { kind: 'note'; heard: string; note: { id: string; text: string }; message: string; why: string };
+/**
+ * Сохранить фразу задачей или заметкой — общий путь для «Записать голосом», «Команд» iPhone и Telegram-бота.
+ * Без согласия на ИИ или сверх лимита фраза не теряется — сохраняется заметкой как есть (why — почему без ИИ).
+ */
+export async function captureFor(db: DB, userId: string, input: { text?: string; audio?: { data: string; mime: string }; source: 'voice' | 'manual' | 'telegram' }): Promise<CaptureResult> {
+  const text = input.text ?? '', audio = input.audio;
+  const [u] = await db.select({ tz: users.tzOffset }).from(users).where(eq(users.id, userId));
+  const now = localNow(u?.tz ?? 0);
+  let viaAi = aiEnabled(), why = '';
+  if (viaAi) try { await takeAi(db, userId, 'capture'); } catch (e) { viaAi = false; why = e instanceof ConsentError ? ' Чтобы журнал сам ставил задачи со временем, разреши ИИ-помощника в профиле.' : ` ${(e as Error).message}`; }
+  if (!viaAi && !text.trim()) throw bad(why.trim() || 'Распознавание голоса не настроено: на сервере нет ключа ИИ.');
+  const p = viaAi ? await parsePhrase({ text, audio }, now) : { heard: text.trim(), kind: 'note' as const, title: text.trim().slice(0, 500), day: null, time: null, details: null };
+  const [prof] = await db.select({ s: profiles.settings }).from(profiles).where(eq(profiles.userId, userId));
+  const lead = leadOf(prof?.s as Record<string, any>);
+  if (p.kind === 'task') {
+    const [t] = await db.insert(tasks).values({ userId, title: p.title, day: p.day, time: p.day ? p.time : null, note: p.details, createdOn: now.day }).returning();
+    if (t!.day) await recordEvent(db, { userId, module: 'plans', kind: 'task', refId: t!.id, day: t!.day, time: t!.time, title: t!.title, value: 0, unit: 'done' });
+    const when = t!.day ? `${dayWords(t!.day, now.day)}${t!.time ? `, ${t!.time.slice(0, 5)}` : ''}` : 'без даты';
+    return { kind: 'task', heard: p.heard, task: { id: t!.id, title: t!.title, day: t!.day, time: t!.time },
+      message: `Задача «${t!.title}» — ${when}.${t!.time && lead ? ` Напомню за ${lead} минут.` : ''}`, why };
+  }
+  const [n] = await db.insert(notes).values({ userId, day: now.day, text: p.details ? `${p.title}
+${p.details}` : p.title, source: input.source }).returning();
+  return { kind: 'note', heard: p.heard, note: { id: n!.id, text: n!.text }, message: `Заметка записана: «${n!.text.slice(0, 80)}».${why}`, why };
+}
+
 /* ---------- календарь ---------- */
 const icsText = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 function fold(line: string) {
@@ -97,23 +125,8 @@ export async function captureRoutes(app: FastifyInstance, { db }: { db: DB }) {
     if (!text.trim() && !audio) throw bad('Скажи или напиши, что записать.');
     if (audio && audio.length > 7 * 1024 * 1024) throw bad('Запись слишком длинная — до минуты.');
     const mime = typeof b.mime === 'string' && /^audio\/[a-z0-9.+-]+(;.*)?$/i.test(b.mime) ? b.mime.split(';')[0]! : 'audio/mp4';
-    const userId = uid(req), now = await nowOf(userId);
-    // без согласия на ИИ или сверх лимита фраза не теряется — сохраняем заметкой как есть
-    let viaAi = aiEnabled(), why = '';
-    if (viaAi) try { await takeAi(db, userId, 'capture'); } catch (e) { viaAi = false; why = e instanceof ConsentError ? ' Чтобы журнал сам ставил задачи со временем, разреши ИИ-помощника в профиле.' : ` ${(e as Error).message}`; }
-    if (!viaAi && !text.trim()) throw bad(why.trim() || 'Распознавание голоса не настроено: на сервере нет ключа ИИ.');
-    const p = viaAi ? await parsePhrase({ text, audio: audio ? { data: audio, mime } : undefined }, now) : { heard: text.trim(), kind: 'note' as const, title: text.trim().slice(0, 500), day: null, time: null, details: null };
-    const [prof] = await db.select({ s: profiles.settings }).from(profiles).where(eq(profiles.userId, userId));
-    const lead = leadOf(prof?.s as Record<string, any>);
-    if (p.kind === 'task') {
-      const [t] = await db.insert(tasks).values({ userId, title: p.title, day: p.day, time: p.day ? p.time : null, note: p.details, createdOn: now.day }).returning();
-      if (t!.day) await recordEvent(db, { userId, module: 'plans', kind: 'task', refId: t!.id, day: t!.day, time: t!.time, title: t!.title, value: 0, unit: 'done' });
-      const when = t!.day ? `${dayWords(t!.day, now.day)}${t!.time ? `, ${t!.time.slice(0, 5)}` : ''}` : 'без даты';
-      return reply.code(201).send({ kind: 'task', heard: p.heard, task: { id: t!.id, title: t!.title, day: t!.day, time: t!.time },
-        message: `Задача «${t!.title}» — ${when}.${t!.time && lead ? ` Напомню за ${lead} минут.` : ''}` });
-    }
-    const [n] = await db.insert(notes).values({ userId, day: now.day, text: p.details ? `${p.title}\n${p.details}` : p.title, source: audio || req.headers.authorization ? 'voice' : 'manual' }).returning();
-    return reply.code(201).send({ kind: 'note', heard: p.heard, note: { id: n!.id, text: n!.text }, message: `Заметка записана: «${n!.text.slice(0, 80)}».${why}` });
+    const { why: _why, ...out } = await captureFor(db, uid(req), { text, audio: audio ? { data: audio, mime } : undefined, source: audio || req.headers.authorization ? 'voice' : 'manual' });
+    return reply.code(201).send(out);
   });
 
   /* ---------- заметки-стикеры ---------- */
