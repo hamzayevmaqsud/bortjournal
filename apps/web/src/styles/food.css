@@ -107,9 +107,9 @@
 .fch-cut{position:absolute;right:0;top:0;font-size:11.5px;color:var(--text-3);font-weight:600}
 .fch-svg{display:block;overflow:visible}
 .fch-grid{stroke:var(--line);stroke-width:1}
-.fch-norm{stroke:color-mix(in srgb,var(--st-good) 65%,transparent);stroke-width:1.5}
-.fch-band{fill:color-mix(in srgb,var(--st-good) 11%,transparent)}
-.fch-nl{font:700 11px var(--sans);fill:var(--st-good);letter-spacing:.04em}
+.fch-norm{stroke:var(--c);stroke-width:1.6;stroke-dasharray:5 4;stroke-linecap:round}
+.fch-band{fill:color-mix(in srgb,var(--c) 10%,transparent)}
+.fch-nl{font:600 11px var(--sans);fill:var(--text-2);font-variant-numeric:tabular-nums}
 .fch-yl{font:500 11px var(--sans);fill:var(--text-3);font-variant-numeric:tabular-nums}
 .fch-yl.on{font-weight:800;fill:var(--text)}
 .fch-unit{font:600 11px var(--sans);fill:var(--text-3)}
@@ -166,16 +166,6 @@
 .narrow .favg-n{grid-area:n}.narrow .favg-v{grid-area:v}.narrow .favg-bar{grid-area:bar}.narrow .favg-r .st{grid-area:st}
 @media (max-width:1100px){.favg-r{grid-template-columns:1fr auto;grid-template-areas:"n v" "bar bar" "st st"}.favg-n{grid-area:n}.favg-v{grid-area:v}.favg-bar{grid-area:bar}.favg-r .st{grid-area:st}}
 
-/* что видно */
-.fnotes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px;font-size:13.5px;line-height:1.45;color:var(--text-2)}
-.fnotes li{position:relative;padding-left:18px}
-.fnotes li::before{content:"";position:absolute;left:2px;top:.5em;width:8px;height:8px;border-radius:50%;background:var(--text-3)}
-.fnotes li.t-good::before{background:var(--st-good)}.fnotes li.t-warn::before{background:var(--st-warn)}.fnotes li.t-bad::before{background:var(--st-bad)}
-.fnotes li.t-bad{color:var(--text)}
-.fnote-day{display:inline;text-align:left;color:inherit;font:inherit;text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:3px}
-.fnote-day:hover{text-decoration-color:var(--orange)}
-.fnote-day .ic{display:inline-block;width:13px;height:13px;vertical-align:-2px;margin-left:2px;color:var(--orange)}
-
 /* анализ без Pro */
 .fan-lock{flex-direction:row;align-items:center;gap:18px;text-align:left;color:var(--text);cursor:pointer;--span:12;grid-column:1/-1}
 .fan-lock svg{flex:none;width:180px;height:70px;opacity:.6}
@@ -185,3 +175,106 @@
 .fan-lock b{font:800 17px var(--display)}
 .fan-lock small{font-size:13px;color:var(--text-2)}
 .narrow .fan-lock svg{width:96px}
+
+/* ---------- график: полосы рядов ---------- */
+.fch-key{stroke:var(--c);stroke-width:2.5;stroke-linecap:round}
+.fch-key.bold{stroke-width:3.5}
+.fch-lt{font:700 12px var(--sans);fill:var(--text)}
+.fch-lu{font-weight:500;fill:var(--text-3)}
+.fch-base{stroke:var(--line-2);stroke-width:1}
+.fch-tip-est{font-size:11.5px;color:var(--text-3)!important;line-height:1.35}
+.fch.none{min-height:0}
+.fch-empty{display:flex;align-items:center;gap:18px;padding:22px 18px;border-radius:var(--r2);border:1.5px dashed var(--line-2);background:color-mix(in srgb,var(--field) 60%,transparent)}
+.fch-empty svg{flex:none;width:150px;height:56px;opacity:.35}
+.fch-empty svg line{stroke:var(--text-3);stroke-width:1.5;stroke-dasharray:5 4}
+.fch-empty svg path{fill:none;stroke:var(--text-3);stroke-width:2.5;stroke-linejoin:round}
+.fch-empty p{margin:0;display:flex;flex-direction:column;gap:3px}
+.fch-empty b{font:800 17px var(--display);color:var(--text)}
+.fch-empty span{font-size:13px;color:var(--text-2);line-height:1.4}
+.narrow .fch-empty{flex-direction:column;align-items:flex-start;gap:10px}
+.narrow .fch-empty svg{width:100%;height:40px}
+.fchip-clear{min-height:34px;padding:0 10px;font:600 12.5px var(--sans);color:var(--text-3);text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:3px}
+.fchip-clear:hover{color:var(--orange)}
+.narrow .fchip-clear{min-height:30px}
+.fminis-est{grid-column:1/-1;margin:0;font-size:11.5px;color:var(--text-3)}
+
+/* ---------- рекомендации ---------- */
+.frec{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.frec li{display:grid;grid-template-columns:38px minmax(0,1fr);gap:12px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
+.frec li:first-child{border-top:0;padding-top:2px}
+.frec-ic{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;--t:var(--text-3);color:var(--t);background:color-mix(in srgb,var(--t) 14%,transparent)}
+.frec-ic .ic{width:19px;height:19px}
+.frec li.t-bad .frec-ic{--t:var(--st-bad)}.frec li.t-warn .frec-ic{--t:var(--st-warn)}.frec li.t-good .frec-ic{--t:var(--st-good)}
+.frec b{display:block;font:700 15px/1.3 var(--display);color:var(--text)}
+.frec p{margin:3px 0 0;font-size:13.5px;line-height:1.45;color:var(--text)}
+.frec small{display:block;margin-top:3px;font-size:12px;color:var(--text-3);line-height:1.35}
+
+/* ---------- неделя к неделе ---------- */
+.fwk-h,.fwk-r{display:grid;grid-template-columns:minmax(0,1fr) 62px 92px 66px;align-items:baseline;gap:8px}
+.fwk-h{font:600 11px var(--sans);color:var(--text-3);text-transform:uppercase;letter-spacing:.06em;padding-bottom:4px}
+.fwk-h span:nth-child(2),.fwk-h span:nth-child(3){text-align:right}
+.fwk{display:flex;flex-direction:column}
+.fwk-r{padding:8px 0;border-top:1px solid var(--line);font-size:13px;color:var(--text-2);font-variant-numeric:tabular-nums}
+.fwk-n{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--text);min-width:0}
+.fwk-n i{flex:none;width:12px;height:3px;border-radius:2px;background:var(--c)}
+.fwk-p{text-align:right;color:var(--text-3)}
+.fwk-v{text-align:right;white-space:nowrap}
+.fwk-v b{font:800 15px var(--display);color:var(--text)}
+.fwk-d{justify-self:end;padding:2px 8px;border-radius:999px;font-weight:700;font-size:12px;white-space:nowrap;background:var(--field);color:var(--text-2)}
+.fwk-r.t-up .fwk-d{color:var(--st-good);background:color-mix(in srgb,var(--st-good) 13%,transparent)}
+.fwk-r.t-down .fwk-d{color:var(--st-bad);background:color-mix(in srgb,var(--st-bad) 12%,transparent)}
+.narrow .fwk-h,.narrow .fwk-r{grid-template-columns:minmax(0,1fr) 48px 78px 58px;gap:6px}
+
+/* ---------- ровность и лучший день ---------- */
+.fcons{margin:0 0 10px;font-size:13.5px;line-height:1.45;color:var(--text-2)}
+.fcons b{color:var(--text);font-weight:800}
+.fstrip{display:flex;flex-wrap:wrap;gap:4px}
+.fstrip i,.fstrip-key i{width:14px;height:14px;border-radius:4px;background:var(--track)}
+.fstrip i.l-good,.fstrip-key i.l-good{background:var(--st-good)}
+.fstrip i.l-off,.fstrip-key i.l-off{background:color-mix(in srgb,var(--st-warn) 70%,var(--card))}
+.fstrip i.l-none,.fstrip-key i.l-none{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line-2)}
+.fstrip-key{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:11.5px;color:var(--text-3)}
+.fstrip-key span{display:inline-flex;align-items:center;gap:6px}
+.fstrip-key i{width:10px;height:10px;border-radius:3px}
+.fbest{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line-2);display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.fbest .sub-h{margin:0}
+.fbest-why{display:flex;flex-wrap:wrap;gap:6px}
+.fbest .card-note{margin:0}
+.fbest .link-btn{display:inline-flex;align-items:center;gap:2px}
+.fbest .link-btn .ic{width:14px;height:14px}
+
+/* ---------- выбор дня: календарь ---------- */
+.fdp{position:relative;display:flex}
+.food-page2 .datenav .fdp .cur{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.food-page2 .datenav .fdp .cur.on{background:var(--track)}
+.food-page2 .fdp-ic{width:15px;height:15px;opacity:.7}
+.narrow.food-page2 .fp-ctrl .datenav .fdp .cur{display:inline-flex;min-width:36px;padding:0 9px}
+.fdp-pop{position:absolute;z-index:45;top:calc(100% + 10px);left:50%;width:300px;max-width:calc(100vw - 32px);transform:translateX(-50%);padding:12px;border-radius:var(--r3);
+  background:var(--card);border:1px solid var(--line-2);box-shadow:var(--sh2);animation:fdp-in .2s var(--spring) both}
+@keyframes fdp-in{from{opacity:0;transform:translateX(-50%) translateY(-6px) scale(.97)}}
+.narrow .fdp-pop{left:-40px;transform:none;animation-name:fadd-in}
+.fdp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.fdp-head b{font:700 15px var(--display)}
+.food-page2 .fdp-head button{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--text-2)}
+.food-page2 .fdp-head button:hover:not(:disabled){background:var(--track)}
+.food-page2 .fdp-head button:disabled{opacity:.3}
+.fdp-head .ic{width:16px;height:16px}
+.fdp-wd,.fdp-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.fdp-wd span{text-align:center;font:600 11px var(--sans);color:var(--text-3);padding:2px 0 4px}
+.food-page2 .fdp-grid button{position:relative;height:38px;min-width:0;border-radius:10px;display:grid;place-items:center;font:600 13.5px var(--sans);color:var(--text);font-variant-numeric:tabular-nums}
+.food-page2 .fdp-grid button i{position:absolute;bottom:5px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:transparent}
+.food-page2 .fdp-grid button.rec i{background:var(--orange)}
+.food-page2 .fdp-grid button:hover:not(:disabled){background:var(--track)}
+.food-page2 .fdp-grid button.today{box-shadow:inset 0 0 0 1.5px var(--orange);color:var(--orange);font-weight:800}
+.food-page2 .fdp-grid button.sel{background:var(--fill-orange);color:#FFF7EE;box-shadow:none}
+.food-page2 .fdp-grid button.sel i{background:#FFF7EE}
+.food-page2 .fdp-grid button:disabled{color:var(--text-3);opacity:.45}
+.food-page2 .fdp-grid button:focus-visible{outline:2px solid var(--orange);outline-offset:1px}
+.fdp-foot{display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:12px;color:var(--text-3)}
+.fdp-foot span{display:inline-flex;align-items:center;gap:6px}
+.fdp-foot span i{width:5px;height:5px;border-radius:50%;background:var(--orange)}
+.food-page2 .fdp-foot button{height:30px;padding:0 12px;border-radius:999px;font:700 12.5px var(--sans);color:var(--orange);background:color-mix(in srgb,var(--orange) 12%,transparent)}
+@media (prefers-reduced-motion:reduce){.fdp-pop{animation:none}}
+/* телефон: кнопки даты шире (44px) — в сетке календаря это не нужно */
+.app .food-page2 .datenav .fdp-pop .fdp-grid button,.app .food-page2 .datenav .fdp-pop .fdp-head button,.app .food-page2 .datenav .fdp-pop .fdp-foot button{min-width:0}
+.app .food-page2 .datenav .fdp-pop .fdp-head button{width:36px;height:36px}

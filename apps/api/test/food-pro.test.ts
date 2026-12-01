@@ -84,7 +84,7 @@ describe('еда Pro', () => {
   it('анализ дня: доли БЖУ, клетчатка из фото, календарь; без Pro — 402', async () => {
     expect((await as('free', 'GET', '/api/food/analysis?day=2026-10-20')).statusCode).toBe(402);
     const a = (await as('pro', 'GET', '/api/food/analysis?day=2026-10-20')).json();
-    expect(a.totals).toMatchObject({ kcal: 440, fiber: 4, meals: 2 });
+    expect(a.totals).toMatchObject({ kcal: 440, fiber: 4.6, meals: 2, est: { fiber: 1 } }); // 4 г из фото + оценка котлеты по справочнику
     expect(a.split.map((x: any) => x.key)).toEqual(['protein', 'fat', 'carbs']);
     expect(a.split.reduce((s: number, x: any) => s + x.pct, 0)).toBeGreaterThanOrEqual(99);
     expect(a.calendar.cells.find((c: any) => c.day === '2026-10-20').kcal).toBe(440);
@@ -97,7 +97,7 @@ describe('еда Pro', () => {
     const r = (await as('pro', 'GET', '/api/food/series?from=2026-10-18&to=2026-10-21')).json();
     expect(r.days.map((d: any) => d.day)).toEqual(['2026-10-18', '2026-10-19', '2026-10-20', '2026-10-21']);
     expect(r.days[0]).toMatchObject({ logged: false, kcal: 0, fiber: null });
-    expect(r.days[2]).toMatchObject({ logged: true, kcal: 440, meals: 2, fiber: 4, caffeine: 0 });
+    expect(r.days[2]).toMatchObject({ logged: true, kcal: 440, meals: 2, fiber: 4.6, est: ["fiber", "sugar", "salt"], caffeine: 0 });
     expect(r.days[3].logged).toBe(true);
     expect(r.days[3].caffeine).toBeGreaterThan(0);
     expect(r.days[3].water).toBeGreaterThanOrEqual(500);

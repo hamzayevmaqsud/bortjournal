@@ -7,6 +7,7 @@ import { addDays, drinkName, drinkTotals } from '@bortjournal/core';
 import type { Norms } from '../../core/context.js';
 import type { Tx } from '../../db/index.js';
 import { drinks, meals, userFoods } from './schema.js';
+import { estimateNut } from './nutrients.js';
 
 const CAF_MAX = 400;
 export const AMDR = { protein: [10, 35], fat: [20, 35], carbs: [45, 65] } as const;
@@ -25,21 +26,32 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 export const kcalLevel = (kcal: number, norm: number) => { const r = norm ? kcal / norm : 0; return !kcal ? 'none' : r > 1.1 ? 'bad' : r > 1.03 ? 'warn' : r < 0.7 ? 'low' : 'good'; };
 const proteinOk = (p: number, norm: number) => norm > 0 && p / norm >= 0.9 && p / norm <= 1.6;
 
-async function entries(db: Tx, userId: string, from: string, to: string) {
+export async function entries(db: Tx, userId: string, from: string, to: string) {
   const ms = await db.select().from(meals).where(and(eq(meals.userId, userId), gte(meals.day, from), lte(meals.day, to)));
   const ds = (await db.select().from(drinks).where(and(eq(drinks.userId, userId), gte(drinks.day, from), lte(drinks.day, to)))).map(d => ({ ...d, t: drinkTotals(d), name: drinkName(d) }));
   return { ms, ds };
 }
-type E = Awaited<ReturnType<typeof entries>>;
-function dayTotals(e: E, day: string) {
+export type E = Awaited<ReturnType<typeof entries>>;
+/** клетчатка, сахар, соль записи: известные — как есть, неизвестные — оценка по названию (nutrients.ts) с пометкой */
+export function mealNut(m: { name: string; kcal: number; carbs: number; fiber: number | null; sugar: number | null; salt: number | null }) {
+  const known = { fiber: m.fiber, sugar: m.sugar, salt: m.salt };
+  if (known.fiber !== null && known.sugar !== null && known.salt !== null) return { fiber: known.fiber, sugar: known.sugar, salt: known.salt, est: [] as Array<'fiber' | 'sugar' | 'salt'> };
+  const g = estimateNut(m), est = (['fiber', 'sugar', 'salt'] as const).filter(k => known[k] === null);
+  return { fiber: known.fiber ?? g.fiber, sugar: known.sugar ?? g.sugar, salt: known.salt ?? g.salt, est };
+}
+export function dayTotals(e: E, day: string) {
   const ms = e.ms.filter(m => m.day === day), ds = e.ds.filter(d => d.day === day);
   const sum = (f: (m: typeof ms[number]) => number) => ms.reduce((a, m) => a + f(m), 0);
+  const nut = ms.map(mealNut), nsum = (k: 'fiber' | 'sugar' | 'salt') => nut.reduce((a, x) => a + x[k], 0);
   const nutMeals = ms.filter(m => m.fiber !== null || m.sugar !== null || m.salt !== null);
+  // сколько записей дня посчитано оценкой: по каждому из трёх
+  const est = { fiber: nut.filter(x => x.est.includes('fiber')).length, sugar: nut.filter(x => x.est.includes('sugar')).length, salt: nut.filter(x => x.est.includes('salt')).length };
   return {
     meals: ms.length, kcal: Math.round(sum(m => m.kcal) + ds.reduce((a, d) => a + d.t.kcal, 0)),
     protein: r1(sum(m => m.protein) + ds.reduce((a, d) => a + d.t.p, 0)), fat: r1(sum(m => m.fat) + ds.reduce((a, d) => a + d.t.f, 0)), carbs: r1(sum(m => m.carbs) + ds.reduce((a, d) => a + d.t.c, 0)),
-    fiber: r1(sum(m => m.fiber ?? 0)), sugar: r1(sum(m => m.sugar ?? 0) + ds.reduce((a, d) => a + d.t.sugar, 0)), salt: r1(sum(m => m.salt ?? 0)),
-    nut: nutMeals.length + ds.filter(d => d.t.kcal > 0).length, nutMeals: nutMeals.length, entries: ms.length + ds.filter(d => d.t.kcal > 0).length,
+    fiber: r1(nsum('fiber')), sugar: r1(nsum('sugar') + ds.reduce((a, d) => a + d.t.sugar, 0)), salt: r1(nsum('salt')),
+    // nut / nutMeals — есть ли что считать (теперь у каждой еды есть хотя бы оценка); est — сколько записей оценено
+    nut: ms.length + ds.filter(d => d.t.kcal > 0).length, nutMeals: ms.length, known: nutMeals.length, est, entries: ms.length + ds.filter(d => d.t.kcal > 0).length,
     waterMl: Math.round(ds.reduce((a, d) => a + d.t.hyd, 0)), caffeine: Math.round(ds.reduce((a, d) => a + d.t.caf, 0))
   };
 }
@@ -124,13 +136,15 @@ export async function foodAnalysis(db: Tx, userId: string, ctx: { today: string;
 /** нормы для графика: у клетчатки — минимум, у сахара, соли и кофеина — потолок */
 export const seriesNorms = (N: Norms, sex: string | null) => ({ kcal: N.kcal, protein: N.protein, fat: N.fat, carbs: N.carbs, fiber: sex === 'f' ? 25 : 30, sugar: Math.round(N.kcal * 0.1 / 4), salt: 5, caffeine: CAF_MAX, water: N.water });
 
-/** итоги по каждому дню периода (до 366 дней) для графика: пустые дни — с logged: false; клетчатка и соль — null без еды с этими полями, сахар — ещё и из напитков */
+/** итоги по каждому дню периода (до 366 дней) для графика: пустые дни — с logged: false; клетчатка и соль — null без еды, сахар — ещё и из напитков; est — что оценено */
 export async function foodDaily(db: Tx, userId: string, ctx: { today: string; norms: Norms; sex: string | null }, from: string, to: string) {
   const e = await entries(db, userId, from, to), days = [];
   for (let d = from; d <= to; d = addDays(d, 1)) {
     const x = dayTotals(e, d), logged = x.entries > 0 || x.waterMl > 0, nm = x.nutMeals > 0;
     days.push({ day: d, logged, meals: x.meals, kcal: x.kcal, protein: x.protein, fat: x.fat, carbs: x.carbs,
-      fiber: nm ? x.fiber : null, sugar: x.nut ? x.sugar : null, salt: nm ? x.salt : null, caffeine: x.caffeine, water: x.waterMl });
+      fiber: nm ? x.fiber : null, sugar: x.nut ? x.sugar : null, salt: nm ? x.salt : null, caffeine: x.caffeine, water: x.waterMl,
+      // какие из клетчатки, сахара, соли в этом дне хотя бы частично оценены по названиям
+      est: (['fiber', 'sugar', 'salt'] as const).filter(k => x.est[k] > 0) });
   }
   return { from, to, today: ctx.today, norms: seriesNorms(ctx.norms, ctx.sex), days };
 }
