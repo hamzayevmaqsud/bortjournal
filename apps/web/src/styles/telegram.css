@@ -1,0 +1,11 @@
+/* Раздел «Telegram» в настройках (components/TelegramSetup.tsx) */
+.tg-set .panel-h{align-items:center}
+.tg-on{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--good)}
+.tg-on .ic{width:14px;height:14px}
+.tg-body{display:flex;flex-direction:column;gap:12px}
+.tg-body .card-note{margin:0}
+.tg-connect{align-self:flex-start;min-width:200px}
+.tg-wait{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--text-2)}
+.tg-wait > span:nth-child(2){flex:1;min-width:180px}
+.tg-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;font-weight:600}
+.tg-off{align-self:flex-start;color:var(--text-2)}

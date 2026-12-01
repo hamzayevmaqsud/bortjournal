@@ -1,6 +1,6 @@
 /**
  * Анкета первого запуска — короткая, вокруг целей: имя → зачем ты здесь (и разделы) → тело и нормы (только если ведёшь еду) →
- * привычки → напоминания → итог. Любой шаг можно пропустить, всё меняется потом в профиле.
+ * привычки → напоминания → итог → первый шаг (одна запись в одно касание — серия началась). Любой шаг можно пропустить, всё меняется потом в профиле.
  * Сохраняется одним запросом в конце; повтор из профиля открывает анкету с прошлыми ответами.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -8,11 +8,12 @@ import {
   ACTIVITY, AIMS, AIM_KEYS, GOALS, HABITS_PRESELECT, PACE, REMIND_PLAN, REMIND_WHEN, TRIAL_DAYS, aimsOf, computePlan, habitsFor, needsBody, planGoalFor,
   remindFor, remindKinds, sectionsFor, stepsGoal, waterGoal, type ActivityLevel, type Aim, type Goal, type Pace, type RemindWhen
 } from '@bortjournal/core';
-import { api, ApiError, type PlanResult } from '../lib/api';
-import { fmt, fmt1 } from '../lib/format';
+import { api, ApiError, type HabitsDay, type PlanResult, type Today } from '../lib/api';
+import { fmt, fmt1, plural } from '../lib/format';
 import { buzz } from '../lib/motion';
 import { pushSupported, subscribeHere } from '../lib/push';
 import { Icon } from '../components/Icon';
+import { Arc } from '../components/Ring';
 import { useToast } from '../components/Toasts';
 import { useProviders } from '../lib/oauth';
 import '../styles/onboarding.css';
@@ -25,7 +26,7 @@ export const TRACK: Array<[string, string, string]> = [['food', 'Еда и ве�
 const AIM_COLOR: Record<Aim, string> = { weight: 'var(--food)', muscle: 'var(--gym)', water: 'var(--water)', move: 'var(--steps)', routine: 'var(--quiz)', study: 'var(--study)', plans: 'var(--orange)', money: 'var(--money)', books: 'var(--books)' };
 const NORMS = [['kcal', 'Калории', 'ккал', 800, 6000], ['protein', 'Белок', 'г', 0, 400], ['water', 'Вода', 'мл', 500, 6000], ['steps', 'Шаги', 'в день', 1000, 50000]] as const;
 type NormKey = (typeof NORMS)[number][0];
-type Step = 'name' | 'goals' | 'body' | 'norms' | 'habits' | 'remind' | 'done';
+type Step = 'name' | 'goals' | 'body' | 'norms' | 'habits' | 'remind' | 'done' | 'first';
 type Kinds = Record<string, boolean>;
 interface Saved { plan: PlanResult | null; settings: Record<string, any>; habits: string[] }
 
@@ -139,7 +140,8 @@ export function Onboarding({ onDone, initial, settings, onCancel }: { onDone: ()
   };
   const back = () => go(at === 'habits' && skipBody ? steps.indexOf('body') : idx - 1);
 
-  if (at === 'done' && saved) return <Done saved={saved} name={name.trim()} sections={sections} redo={redo} onDone={onDone} />;
+  if (at === 'first') return <FirstStep sections={sections} onDone={onDone} />;
+  if (at === 'done' && saved) return <Done saved={saved} name={name.trim()} sections={sections} redo={redo} onDone={redo ? onDone : () => setAt('first')} />;
 
   return <main className="onb">
     <form className="onb-card" noValidate onSubmit={e => { e.preventDefault(); next(); }}>
@@ -265,7 +267,95 @@ function Done({ saved, name, sections, redo, onDone }: { saved: Saved; name: str
           ? <p className="onb-trial"><b>Бета — всё бесплатно.</b> Фото еды с ИИ, зал, учёба, бюджет и книги открыты. О платных функциях предупредим заранее.</p>
           : <p className="onb-trial"><b>{TRIAL_DAYS} дней Pro бесплатно.</b> Фото еды с ИИ, зал, учёба, бюджет и книги открыты. Потом еда, вода, шаги, задачи, цель и статистика остаются бесплатными.</p>)}
       </section>
-      <footer className="onb-nav"><div className="onb-btns"><button ref={btn} type="button" className="primary onb-next onb-wide" onClick={onDone}>Открыть «Сегодня»</button></div></footer>
+      <footer className="onb-nav"><div className="onb-btns"><button ref={btn} type="button" className="primary onb-next onb-wide" onClick={onDone}>{redo ? 'Открыть «Сегодня»' : 'Дальше — первый шаг'}</button></div></footer>
+    </div>
+  </main>;
+}
+
+/** быстрые приёмы пищи для первого шага: порция из справочника (catalog-data), КБЖУ на порцию */
+const QUICK_MEALS: Array<{ name: string; hint: string; kcal: number; protein: number; fat: number; carbs: number }> = [
+  { name: 'Яичница', hint: 'из 2 яиц', kcal: 216, protein: 15, fat: 16.5, carbs: 1 },
+  { name: 'Овсянка на молоке', hint: '250 г', kcal: 255, protein: 8, fat: 10.3, carbs: 35.5 },
+  { name: 'Сырники', hint: '3 шт', kcal: 330, protein: 22.5, fat: 15, carbs: 27 },
+  { name: 'Плов с бараниной', hint: '300 г', kcal: 600, protein: 21, fat: 30, carbs: 63 },
+  { name: 'Борщ', hint: 'тарелка', kcal: 147, protein: 6, fat: 7.5, carbs: 15 },
+  { name: 'Банан', hint: '1 шт', kcal: 115, protein: 1.8, fat: 0.2, carbs: 26.2 },
+];
+type Win = { what: string; p: number; color: string; label: string };
+
+/**
+ * Первый шаг: одна запись прямо в анкете — стакан воды, отметка привычки или еда из популярного. Сразу видно,
+ * что получилось: кольцо заполняется и «Серия: 1 день». Потом — «Сегодня». Можно пропустить.
+ */
+function FirstStep({ sections, onDone }: { sections: string[]; onDone: () => void }) {
+  const toast = useToast(), [t, setT] = useState<Today | null>(null), [habits, setHabits] = useState<HabitsDay['items']>([]);
+  const [busy, setBusy] = useState<string | null>(null), [win, setWin] = useState<Win | null>(null), [streak, setStreak] = useState(0);
+  const head = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    head.current?.focus({ preventScroll: true });
+    api<Today>('/api/today').then(r => { setT(r); return api<HabitsDay>(`/api/habits?day=${r.now.day}`); }).then(h => setHabits((h.items ?? []).filter(x => x.planned !== false).slice(0, 4)), () => {});
+  }, []);
+  useEffect(() => { if (win) head.current?.focus({ preventScroll: true }); }, [win]);
+  const has = (k: string) => !sections.length || sections.includes(k);
+  const day = t?.now.day, hm = t?.now.hm ?? '12:00', food = t?.parts.food;
+  const done = async (key: string, run: () => Promise<Win>) => {
+    if (!day || busy) return;
+    setBusy(key);
+    try {
+      const w = await run(); buzz([10, 40, 10]);
+      const r = await api<Today>('/api/today').catch(() => null);
+      setStreak(Math.max(1, r?.streak ?? 1)); setWin(w);
+    } catch (e) { toast(e instanceof ApiError ? e.message : 'Не получилось записать — попробуй ещё раз', { err: true }); }
+    finally { setBusy(null); }
+  };
+  const water = () => done('water', async () => {
+    await api('/api/food/drinks', { method: 'POST', body: { day, time: hm, type: 'water', ml: 250 } });
+    const norm = food?.norm.water || 2000, ml = (food?.waterMl ?? 0) + 250;
+    return { what: 'Стакан воды записан', p: ml / norm, color: 'var(--water)', label: `${fmt1(ml / 1000)} из ${fmt1(norm / 1000)} л воды` };
+  });
+  const habit = (h: HabitsDay['items'][number]) => done(`h:${h.id}`, async () => {
+    await api(`/api/habits/${h.id}/check`, { method: 'PUT', body: { day, done: true } });
+    const total = Math.max(1, habits.length);
+    return { what: `«${h.title}» — отмечено`, p: 1 / total, color: 'var(--good)', label: `1 из ${total} ${plural(total, 'привычки', 'привычек', 'привычек')} на сегодня` };
+  });
+  const meal = (m: (typeof QUICK_MEALS)[number]) => done(`m:${m.name}`, async () => {
+    await api('/api/food/meals', { method: 'POST', body: { day, time: hm, name: `${m.name}, ${m.hint}`, kcal: m.kcal, protein: m.protein, fat: m.fat, carbs: m.carbs, source: 'db' } });
+    const norm = food?.norm.kcal || t?.plan.kcal || 2000, kcal = (food?.kcal ?? 0) + m.kcal;
+    return { what: `${m.name} — записано`, p: kcal / norm, color: 'var(--food)', label: `${fmt(kcal)} из ${fmt(norm)} ккал на сегодня` };
+  });
+
+  return <main className="onb">
+    <div className="onb-card onb-first">
+      <section className="onb-step" aria-live="polite">
+        {!win ? <>
+          <p className="onb-eyebrow">Последний шаг — и всё</p>
+          <h1 ref={head} tabIndex={-1}>Сделай первую запись</h1>
+          <p className="onb-lead">Одно касание — и серия началась. Выбери, что ближе.</p>
+          {(has('water') || has('food')) && <div className="ofs-card">
+            <span className="ofs-ic" aria-hidden="true"><Icon name="drop" /></span>
+            <span className="ofs-t"><b>Выпей стакан воды</b><small>и отметь его здесь</small></span>
+            <button type="button" className="primary ofs-go" disabled={!day || !!busy} onClick={water}>{busy === 'water' ? <span className="spin" /> : '+250 мл'}</button>
+          </div>}
+          {habits.length > 0 && <div className="ofs-block">
+            <h2>Отметь привычку</h2>
+            <div className="onb-chips">{habits.map(h => <button type="button" key={h.id} className="onb-chip" disabled={!day || !!busy} onClick={() => habit(h)}>{busy === `h:${h.id}` ? <span className="spin" /> : <Icon name="check" />}{h.title}</button>)}</div>
+          </div>}
+          {has('food') && <div className="ofs-block">
+            <h2>Что ты ел сегодня?</h2>
+            <div className="onb-chips">{QUICK_MEALS.map(m => <button type="button" key={m.name} className="onb-chip" disabled={!day || !!busy} onClick={() => meal(m)}>{busy === `m:${m.name}` && <span className="spin" />}{m.name}<small>{fmt(m.kcal)}</small></button>)}</div>
+          </div>}
+        </> : <div className="ofs-win">
+          <span className="ofs-ring" style={{ ['--c' as string]: win.color }}><Arc size={132} sw={12} color={win.color} p={win.p} /><Icon name="check" /></span>
+          <h1 ref={head} tabIndex={-1}>{win.what}</h1>
+          <p className="ofs-label">{win.label}</p>
+          <p className="ofs-streak"><Icon name="flame" />Серия: {streak} {plural(streak, 'день', 'дня', 'дней')}</p>
+          <p className="onb-lead">Завтра — ещё одна запись, и серия вырастет. Пропустишь день — выручит заморозка.</p>
+        </div>}
+      </section>
+      <footer className="onb-nav"><div className="onb-btns">
+        {win ? <button type="button" className="primary onb-next onb-wide" onClick={onDone}>Открыть «Сегодня»</button>
+          : <><span /><button type="button" className="onb-skip" onClick={onDone}>Пропустить</button><span /></>}
+      </div></footer>
     </div>
   </main>;
 }

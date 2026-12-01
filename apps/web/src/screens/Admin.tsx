@@ -9,9 +9,16 @@ import { fmt, num, plural } from '../lib/format';
 import { Bars, human } from '../components/Charts';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/Toasts';
+import '../styles/admin-cohorts.css';
 
 const ago = (iso: string | null) => { if (!iso) return 'не заходил'; const m = Math.round((Date.now() - Date.parse(iso)) / 60e3); return m < 2 ? 'сейчас' : m < 60 ? `${m} мин назад` : m < 1440 ? `${Math.round(m / 60)} ч назад` : `${Math.round(m / 1440)} дн. назад`; };
 const money = (n: number) => `${num(Math.round(n * 100) / 100, 2, n % 1 ? 2 : 0)} $`;
+type Cohort = { week: string; signups: number; activated: number; activatedOf: number; activatedDone: number; d7: number; d7of: number; d30: number; d30of: number; pro: number };
+/** ячейка когорты: число и доля от базы; база ещё пустая (рано считать) — прочерк */
+const share = (n: number, of: number) => of ? <><b>{fmt(n)}</b><small>{Math.round(n / of * 100)}%</small></> : <small className="ad-co-wait">рано</small>;
+const MONS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+const weekName = (w: string) => { const e = addDays(w, 6); return `${+w.slice(8)}${w.slice(5, 7) === e.slice(5, 7) ? '' : ` ${MONS[+w.slice(5, 7) - 1]}`}–${+e.slice(8)} ${MONS[+e.slice(5, 7) - 1]}`; };
+
 const SECT: Record<string, string> = { food: 'еда', water: 'вода', steps: 'шаги', tasks: 'задачи', gym: 'зал', study: 'учёба', budget: 'бюджет', books: 'книги' };
 
 export function Admin({ wide, onBack }: { wide: boolean; onBack: () => void }) {
@@ -47,6 +54,16 @@ export function Admin({ wide, onBack }: { wide: boolean; onBack: () => void }) {
         <b>{fmt(f.n)}</b><small>{f.of ? `${p}% из ${fmt(f.of)}` : 'пока некого считать'}</small>
       </div>; })}</div>
     </section>
+    {(d.cohorts ?? []).length > 0 && <section className="panel"><div className="panel-h"><h2>Когорты</h2><small>по неделе регистрации · активация — записи в 3 из первых 7 дней · % — от тех, у кого срок прошёл</small></div>
+      <div className="ad-co-wrap"><table className="ad-co">
+        <thead><tr><th>Неделя регистрации</th><th>Регистрации</th><th>Активировались</th><th>Вернулись D7</th><th>Вернулись D30</th><th>Pro</th></tr></thead>
+        <tbody>{(d.cohorts as Cohort[]).map(c => <tr key={c.week}>
+          <th scope="row">{weekName(c.week)}</th><td><b>{fmt(c.signups)}</b></td>
+          <td>{c.activatedOf ? share(c.activatedDone, c.activatedOf) : <><b>{fmt(c.activated)}</b><small className="ad-co-wait">неделя идёт</small></>}</td>
+          <td>{share(c.d7, c.d7of)}</td><td>{share(c.d30, c.d30of)}</td><td>{share(c.pro, c.signups)}</td>
+        </tr>)}</tbody>
+      </table></div>
+    </section>}
     <section className="panel"><div className="panel-h"><h2>Заходили по дням</h2><small>открыли приложение</small></div><Bars rows={series(d.visits ?? [])} color="var(--navy)" every={2} /></section>
     <section className="panel"><div className="panel-h"><h2>Активные по дням</h2><small>сделали хоть одну запись</small></div><Bars rows={series(d.active)} color="var(--good)" every={2} /></section>
     <section className="panel"><div className="panel-h"><h2>Регистрации</h2></div><Bars rows={series(d.signups)} color="var(--orange)" every={2} /></section>

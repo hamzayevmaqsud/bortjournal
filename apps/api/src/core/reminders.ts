@@ -17,6 +17,7 @@ import { dayTips, weekRecap } from './insights.js';
 import { endpointOk, pushToUser, vapid } from './push.js';
 import { profiles, pushSubscriptions, reminderLog, users } from './schema.js';
 import { activeSet, streakOf } from './streak.js';
+import { channelOf, linkedUsers, telegramToUser } from './telegram.js';
 
 /** виды напоминаний — их можно выключить по отдельности */
 export const REMIND_KINDS = ['water', 'food', 'tasks', 'gym', 'quiz', 'streak', 'tip', 'review'] as const;
@@ -25,7 +26,7 @@ const WINDOW = 30, TIP_AT = 20 * 60 + 40, REVIEW_AT = 19 * 60, STREAK_AT = 21 * 
 const plural = (n: number, a: string, b: string, c: string) => { const m = Math.abs(n) % 100, k = m % 10; return m > 10 && m < 20 ? c : k > 1 && k < 5 ? b : k === 1 ? a : c; };
 
 /** что пора отправить пользователю прямо сейчас (без учёта уже отправленного) */
-export async function dueNudges(db: DB, userId: string, at = Date.now()): Promise<{ today: string; list: Nudge[] }> {
+export async function dueNudges(db: DB, userId: string, at = Date.now()): Promise<{ today: string; list: Nudge[]; settings?: Record<string, any> }> {
   const [u] = await db.select({ tz: users.tzOffset }).from(users).where(eq(users.id, userId));
   const now = localNow(u?.tz ?? 0, at), min = now.minutes;
   const [p] = await db.select().from(profiles).where(eq(profiles.userId, userId));
@@ -54,21 +55,27 @@ export async function dueNudges(db: DB, userId: string, at = Date.now()): Promis
     const w = await weekRecap(db, userId, now.day, at);
     list.push({ key: 'review', kind: 'review', title: `Итог недели готов: ${w.score}%${w.streak ? ` · серия ${nWord(w.streak, 'день', 'дня', 'дней')}` : ''}`, body: w.focus ? `Фокус на следующую неделю: ${w.focus[0]!.toLowerCase()}${w.focus.slice(1)}.` : 'Что получилось, что нет и лучший день — загляни на минуту.', url: '/#week', at: REVIEW_AT });
   }
-  return { today: now.day, list: list.filter(x => R[x.kind as keyof RemindSettings] !== false && (x.at === undefined || (min >= x.at && min < x.at + WINDOW))) };
+  return { today: now.day, settings, list: list.filter(x => R[x.kind as keyof RemindSettings] !== false && (x.at === undefined || (min >= x.at && min < x.at + WINDOW))) };
 }
 
 /** один проход: всем, у кого есть устройства, отправить то, что пора и ещё не отправлено */
 export async function remindTick(db: DB, at = Date.now()) {
-  const owners = await db.selectDistinct({ userId: pushSubscriptions.userId }).from(pushSubscriptions);
+  // получатели — у кого есть устройство с Web Push или привязан Telegram
+  const viaPush = new Set((await db.selectDistinct({ userId: pushSubscriptions.userId }).from(pushSubscriptions)).map(r => r.userId));
+  const viaTg = new Set(await linkedUsers(db));
   let total = 0;
-  for (const { userId } of owners) {
-    const { today, list } = await dueNudges(db, userId, at);
+  for (const userId of new Set([...viaPush, ...viaTg])) {
+    const { today, list, settings } = await dueNudges(db, userId, at);
     if (!list.length) continue;
+    // куда: push / telegram / both; выбран Telegram, а он не привязан — остаётся push, чтобы напоминания не пропали
+    const ch = channelOf(settings), toTg = viaTg.has(userId) && ch !== 'push', toPush = viaPush.has(userId) && (ch !== 'telegram' || !viaTg.has(userId));
     const log = new Map((await db.select().from(reminderLog).where(and(eq(reminderLog.userId, userId), eq(reminderLog.day, today), inArray(reminderLog.key, list.map(x => x.key))))).map(r => [r.key, r.sentAt.getTime()]));
     let fresh = list.filter(x => x.every ? !log.has(x.key) || at - log.get(x.key)! > x.every * 60e3 : !log.has(x.key));
     if (fresh.some(x => !x.every)) fresh = fresh.filter(x => !x.every);
     for (const x of fresh) {
-      if (!(await pushToUser(db, userId, { title: x.title, body: x.body, url: x.url, tag: x.key }))) continue;
+      const pushed = toPush ? await pushToUser(db, userId, { title: x.title, body: x.body, url: x.url, tag: x.key }) : 0;
+      const told = toTg ? await telegramToUser(db, userId, x) : false;
+      if (!pushed && !told) continue;
       total++;
       await db.insert(reminderLog).values({ userId, key: x.key, day: today, sentAt: new Date(at) }).onConflictDoUpdate({ target: [reminderLog.userId, reminderLog.key, reminderLog.day], set: { sentAt: new Date(at) } });
     }

@@ -270,3 +270,18 @@ export const dayJournal = pgTable('day_journal', {
   note: text('note'),
   mood: smallint('mood')
 }, t => [primaryKey({ columns: [t.userId, t.day] }), check('day_mood_ck', sql`${t.mood} is null or ${t.mood} between 1 and 5`)]);
+
+/**
+ * Telegram-бот (core/telegram.ts): к аккаунту привязан один чат. Пока чата нет — живёт одноразовый код
+ * для ссылки t.me/<бот>?start=<код> (хранится только хеш, 15 минут). Чат может быть привязан только к одному аккаунту.
+ */
+export const telegramLinks = pgTable('telegram_links', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  chatId: text('chat_id'),
+  /** @логин в Telegram — чтобы показать в настройках, к чему привязано */
+  tgUsername: text('tg_username'),
+  codeHash: text('code_hash'),
+  codeExpiresAt: timestamp('code_expires_at', { withTimezone: true }),
+  linkedAt: timestamp('linked_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+}, t => [uniqueIndex('telegram_links_chat_uq').on(t.chatId).where(sql`${t.chatId} is not null`), uniqueIndex('telegram_links_code_uq').on(t.codeHash).where(sql`${t.codeHash} is not null`)]);

@@ -16,6 +16,7 @@ import { PasswordForm, ThemePick } from './More';
 import { TRACK } from './Onboarding';
 import { VoiceSetup } from '../components/VoiceSetup';
 import { ObsidianSetup } from '../components/ObsidianSetup';
+import { TelegramSetup } from '../components/TelegramSetup';
 import { CalendarSetup } from '../components/CalendarSetup';
 import { AppleMark, GoogleMark, PROVIDER_NAMES, startUrl, useProviders, type ProviderId } from '../lib/oauth';
 
@@ -161,6 +162,7 @@ export function Profile({ me, wide, part = 'profile', onBack, onSaved, onRedo, o
     <section className="panel" data-tour="set-sections"><div className="panel-h"><h2>Разделы</h2></div><SectionsForm me={me} onSaved={onSaved} /></section>
     <ThemePick me={me} onSaved={onSaved} />
 
+    <TelegramSetup />
     <section className="panel" data-tour="set-links"><div className="panel-h"><h2>Напоминания и подключения</h2></div>
       <div className="pf-list"><button className="pf-row" onClick={() => setSheet('voice')}><span className="mid"><b>Голос и календарь</b><small>кнопка действия, Siri, виджет; задачи в «Календаре»</small></span><Icon name="chev" className="ic chev" /></button>
         <button className="pf-row" onClick={() => setSheet('gcal')}><span className="mid"><b>Google Календарь</b><small>задачи и тренировки в календаре, встречи — в ленте дня</small></span><Icon name="chev" className="ic chev" /></button>

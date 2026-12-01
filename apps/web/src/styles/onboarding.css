@@ -149,3 +149,27 @@
   .onb-skip{padding:0 8px}
 }
 @media (prefers-reduced-motion:reduce){.onb-step,.onb-done-mark{animation:none}.onb *{transition:none!important}}
+
+/* первый шаг: одна запись в одно касание — вода, привычка или еда; после — кольцо и «Серия: 1 день» */
+.ofs-card{display:flex;align-items:center;gap:12px;padding:14px;border-radius:var(--r3);border:1.5px solid color-mix(in srgb,var(--water) 40%,var(--line-2));background:color-mix(in srgb,var(--water) 8%,var(--field))}
+.ofs-ic{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--water) 18%,transparent);color:var(--water)}
+.ofs-ic .ic{width:22px;height:22px}
+.ofs-t{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.ofs-t b{font:600 15.5px var(--sans)}
+.ofs-t small{font-size:13px;color:var(--text-3)}
+.ofs-card > .ofs-go{flex:none;width:auto;min-height:44px;min-width:96px;margin:0;padding:0 16px;border-radius:999px;font:700 15px var(--display)}
+.ofs-block{display:flex;flex-direction:column;gap:8px}
+.ofs-block .onb-chip:disabled{opacity:.55}
+.ofs-block .onb-chip .spin{width:14px;height:14px}
+.ofs-win{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:12px 0;animation:onbIn .4s var(--ease) both}
+.ofs-ring{position:relative;display:grid;place-items:center;margin-bottom:6px}
+.ofs-ring svg{width:132px;height:132px;transform:rotate(-90deg)}
+.ofs-ring .bg{stroke:var(--track)}
+.ofs-ring .fg{transition:stroke-dashoffset 1.1s var(--spring)}
+.ofs-ring > .ic{position:absolute;width:44px;height:44px;stroke-width:3;color:var(--c);animation:ofsPop .5s .5s var(--spring) both}
+@keyframes ofsPop{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
+.ofs-label{margin:-4px 0 0;font:600 15px var(--display);color:var(--text-2);font-variant-numeric:tabular-nums}
+.ofs-streak{display:inline-flex;align-items:center;gap:6px;margin:6px 0 0;padding:8px 16px;border-radius:999px;background:color-mix(in srgb,var(--orange) 14%,var(--field));color:var(--orange-ink,var(--orange));font:800 16px var(--display);animation:ofsPop .5s .8s var(--spring) both}
+.ofs-streak .ic{width:18px;height:18px}
+.ofs-win .onb-lead{margin:4px 0 0;max-width:34ch}
+@media (prefers-reduced-motion:reduce){.ofs-win,.ofs-ring > .ic,.ofs-streak{animation:none}.ofs-ring .fg{transition:none}}
