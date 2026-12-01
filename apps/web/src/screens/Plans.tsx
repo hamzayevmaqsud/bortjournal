@@ -1,11 +1,12 @@
 /**
- * «Планы»: «Стена» — полоса целей, неделя и колонки (день и «Без даты» отдельными блоками, повторы; привычки и важные даты;
- * заметки-стикеры). Пустых блоков нет. Второй вид — календарь по часам (на телефоне — три дня). Вид запоминается на устройстве.
+ * «Планы»: «Стена» — полоса целей (свёрнута, раскрывается по нажатию), неделя и колонки: задачи (день и «Без даты», повторы);
+ * привычки и под ними заметки-стикеры; важные даты этого месяца — листками отрывного календаря (нет — одна строка «Ближайшая»,
+ * все — по «Все даты»). Пустых блоков нет. Второй вид — календарь по часам (на телефоне — три дня). Вид запоминается на устройстве.
  * Всё новое — через «Создать» (привычка, задача, заметка, важная дата); при входе кнопка коротко светится.
  * Цели — внутри «Планов»: кнопка «Цели» и плитки полосы открывают полный вид (screens/Goals.tsx), #goals ведёт сюда же.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { addDays, mondayOf, parseDay, type PeriodKind } from '@bortjournal/core';
+import { addDays, mondayOf, parseDay, yearlyIn, type PeriodKind } from '@bortjournal/core';
 import { api, ApiError, type Habit, type HabitsDay, type ImportantDate, type Note, type Subscription, type TaskFull } from '../lib/api';
 import { can } from '../lib/features';
 import { MONG, plural } from '../lib/format';
@@ -25,6 +26,7 @@ import '../styles/plans.css';
 
 const WD = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
 const WDF = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
+const MONN = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
 const MON3 = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 const dayTitle = (d: string, today: string) => { const dt = parseDay(d), name = `${dt.getUTCDate()} ${MONG[dt.getUTCMonth()]}`;
@@ -33,8 +35,8 @@ const dShort = (d: string) => { const x = parseDay(d); return `${x.getUTCDate()}
 const whenText = (n: number) => n === 0 ? 'сегодня' : n === 1 ? 'завтра' : n < 60 ? `через ${n} ${plural(n, 'день', 'дня', 'дней')}` : `через ${Math.round(n / 30)} ${plural(Math.round(n / 30), 'месяц', 'месяца', 'месяцев')}`;
 type View = 'paper' | 'cal';
 const VIEW_KEY = 'lumi.plans.view';
-type PlanSheet = null | { kind: 'create' } | { kind: 'habit'; habit?: Habit } | { kind: 'note'; note?: Note } | { kind: 'date'; date?: ImportantDate } | { kind: 'archive' };
-const SHEET_TITLE: Record<string, string> = { create: 'Создать', habit: 'Привычка', note: 'Заметка', date: 'Важная дата', archive: 'Архив заметок' };
+type PlanSheet = null | { kind: 'create' } | { kind: 'dates' } | { kind: 'habit'; habit?: Habit } | { kind: 'note'; note?: Note } | { kind: 'date'; date?: ImportantDate } | { kind: 'archive' };
+const SHEET_TITLE: Record<string, string> = { create: 'Создать', habit: 'Привычка', note: 'Заметка', date: 'Важная дата', archive: 'Архив заметок', dates: 'Важные даты' };
 
 export function Plans({ today, sub, version, active = true, goalsAt, onAdd, onOpen, onPro, onChanged }: {
   today: string; sub: Subscription; version: number; active?: boolean;
@@ -49,7 +51,7 @@ export function Plans({ today, sub, version, active = true, goalsAt, onAdd, onOp
   const [items, setItems] = useState<TaskFull[] | null>(null), [overdue, setOverdue] = useState<TaskFull[]>([]);
   const [notes, setNotes] = useState<Note[]>([]), [dates, setDates] = useState<ImportantDate[]>([]), [habits, setHabits] = useState<Habit[]>([]), [archive, setArchive] = useState<Note[]>([]);
   const [series, setSeries] = useState<Array<{ id: string; title: string; time: string | null; text: string }>>([]);
-  const [sheet, setSheet] = useState<PlanSheet>(null), [allDates, setAllDates] = useState(false);
+  const [sheet, setSheet] = useState<PlanSheet>(null);
   // полный вид целей вместо «Стены»/календаря; kind — с какого периода открыть
   const [goals, setGoals] = useState<{ kind: PeriodKind; t: number } | null>(null);
   const openGoals = (kind: PeriodKind = 'week') => { setGoals({ kind, t: Date.now() }); buzz(6); };
@@ -121,9 +123,12 @@ export function Plans({ today, sub, version, active = true, goalsAt, onAdd, onOp
   /* ---------- газета ---------- */
   const paper = () => {
     const week = Array.from({ length: 7 }, (_, i) => addDays(mon, i)), list = ofDay(day), undated = ofDay(null), top = list.filter(t => !t.parentId), done = top.filter(t => t.done).length, undatedTop = undated.filter(t => !t.parentId).length;
-    const hasTasks = top.length > 0 || undatedTop > 0 || series.length > 0, hasLeft = habits.length > 0 || dates.length > 0;
-    const shownDates = allDates ? dates : dates.slice(0, 5);
-    const blank = items !== null && !hasTasks && !hasLeft && !notes.length;
+    const hasTasks = top.length > 0 || undatedTop > 0 || series.length > 0, hasMid = habits.length > 0 || notes.length > 0;
+    // листки — даты этого месяца (по дню месяца; прошедшие — бледнее), нет таких — одна строка о ближайшей
+    const t0 = parseDay(today), y0 = t0.getUTCFullYear(), m0 = t0.getUTCMonth() + 1;
+    const leaves = dates.filter(x => x.month === m0).map(x => ({ x, d: yearlyIn(x.month, x.day, y0) })).sort((a, b) => a.d.localeCompare(b.d));
+    const soonest = leaves.length ? null : [...dates].sort((a, b) => a.daysLeft - b.daysLeft)[0] ?? null;
+    const blank = items !== null && !hasTasks && !hasMid && !dates.length;
     return <>
       <GoalsStrip today={today} sub={sub} version={v + version} onOpen={openGoals} onPro={onPro} />
       <div className="wk-bar" data-tour="plans-week">
@@ -151,24 +156,32 @@ export function Plans({ today, sub, version, active = true, goalsAt, onAdd, onOp
               <button className="ico" aria-label={`Перестать повторять «${x.title}»`} title="Перестать повторять" onClick={() => stopSeries(x.id, x.title)}><Icon name="trash" /></button></div>)}</div>
           </details>}
         </div>}
-        {hasLeft && <div className="np-col np-mid">
+        {hasMid && <div className="np-col np-mid">
           {habits.length > 0 && <Habits day={day} today={today} isToday={day === today} paper version={v + version} onOpen={h => setSheet({ kind: 'habit', habit: h })} />}
-          {dates.length > 0 && <section className="np-sec" aria-labelledby="np-dates" data-tour="plans-dates">
-            <div className="np-h"><h2 id="np-dates">Важные даты</h2><small>каждый год</small></div>
-            <ul className="dt-list">{shownDates.map(x => { const d = parseDay(x.next); return <li key={x.id}><button className={`dt-row ${x.daysLeft === 0 ? 'dt-now' : x.daysLeft <= 7 ? 'dt-soon' : ''}`} onClick={() => setSheet({ kind: 'date', date: x })}>
-              <span className="dt-badge" aria-hidden="true"><b>{d.getUTCDate()}</b><small>{MON3[d.getUTCMonth()]}</small></span>
-              <span className="mid"><b>{x.title}</b><small>{cap(whenText(x.daysLeft))}{x.years ? ` · ${x.daysLeft === 0 ? 'исполняется' : 'исполнится'} ${x.years}` : ''}</small></span></button></li>; })}</ul>
-            {dates.length > 5 && <button className="link-btn np-more" onClick={() => setAllDates(a => !a)}>{allDates ? 'Свернуть' : `Все даты · ${dates.length}`}</button>}
-          </section>}
-        </div>}
-        {notes.length > 0 && <div className="np-col np-notes">
-          <section className="np-sec" aria-labelledby="np-notes" data-tour="plans-notes">
+          {notes.length > 0 && <section className="np-sec np-notes" aria-labelledby="np-notes" data-tour="plans-notes">
             <div className="np-h"><h2 id="np-notes">Заметки</h2><button className="link-btn np-arch" onClick={() => setSheet({ kind: 'archive' })}>Архив</button></div>
             <div className="sticky-board">{notes.map(n => <article key={n.id} className={`sticky c-${n.color ?? 'yellow'}`}>
               <button className="sticky-t" onClick={() => setSheet({ kind: 'note', note: n })} aria-label={`Изменить заметку: ${n.text.slice(0, 40)}`}>{n.source === 'voice' && <Icon name="mic" className="ic sticky-mic" />}{n.text}</button>
               <footer><small>{n.until ? (n.until === day ? 'последний день' : `до ${dShort(n.until)}`) : n.day && n.day < day ? `с ${dShort(n.day)}` : 'без срока'}</small>
                 <button className="sticky-done" onClick={() => noteDone(n)} aria-label="Готово — убрать в архив" title="Готово"><Icon name="check" /></button></footer>
             </article>)}</div>
+          </section>}
+        </div>}
+        {dates.length > 0 && <div className="np-col np-dates">
+          <section className="np-sec" aria-labelledby="np-dates" data-tour="plans-dates">
+            <div className="np-h"><h2 id="np-dates">Важные даты</h2><small>{MONN[m0 - 1]}</small></div>
+            {leaves.length > 0 ? <ul className="leaves">{leaves.map(({ x, d }) => { const dd = parseDay(d), left = Math.round((dd.getTime() - t0.getTime()) / 864e5);
+              return <li key={x.id}><button className={`leaf ${left === 0 ? 'is-now' : left < 0 ? 'is-past' : left <= 7 ? 'is-soon' : ''}`} onClick={() => setSheet({ kind: 'date', date: x })}
+                aria-label={`${x.title}: ${dd.getUTCDate()} ${MONG[dd.getUTCMonth()]}, ${left < 0 ? 'уже было' : whenText(left)}`}>
+                <span className="leaf-top" aria-hidden="true">{MONN[dd.getUTCMonth()]}</span>
+                <b className="leaf-d" aria-hidden="true">{dd.getUTCDate()}</b>
+                <span className="leaf-wd" aria-hidden="true">{WDF[dd.getUTCDay()]}</span>
+                <span className="leaf-t">{x.title}</span>
+                <small>{left < 0 ? 'уже было' : cap(whenText(left))}{x.years && left >= 0 ? ` · ${left === 0 ? 'исполняется' : 'исполнится'} ${x.years}` : ''}</small>
+              </button></li>; })}</ul>
+              : soonest && <button className="dt-next" onClick={() => setSheet({ kind: 'date', date: soonest })}>
+                <span>В этом месяце дат нет. Ближайшая:</span> <b>{soonest.title}</b> — {dShort(soonest.next)}, {whenText(soonest.daysLeft)}</button>}
+            <button className="link-btn np-more" onClick={() => setSheet({ kind: 'dates' })}>Все даты · {dates.length}</button>
           </section>
         </div>}
       </div></div>
@@ -215,6 +228,10 @@ export function Plans({ today, sub, version, active = true, goalsAt, onAdd, onOp
       {sheet?.kind === 'habit' && <HabitForm key={sheet.habit?.id ?? 'new'} habit={sheet.habit} today={today} onDone={formDone} />}
       {sheet?.kind === 'note' && <NoteForm key={sheet.note?.id ?? 'new'} note={sheet.note} today={day < today ? today : day} onDone={formDone} />}
       {sheet?.kind === 'date' && <DateForm key={sheet.date?.id ?? 'new'} date={sheet.date} today={today} onDone={formDone} />}
+      {sheet?.kind === 'dates' && <button className="link-btn dt-add" onClick={() => setSheet({ kind: 'date' })}><Icon name="plus" />Новая дата</button>}
+      {sheet?.kind === 'dates' && <ul className="dt-list">{dates.map(x => { const d = parseDay(x.next); return <li key={x.id}><button className={`dt-row ${x.daysLeft === 0 ? 'dt-now' : x.daysLeft <= 7 ? 'dt-soon' : ''}`} onClick={() => setSheet({ kind: 'date', date: x })}>
+        <span className="dt-badge" aria-hidden="true"><b>{d.getUTCDate()}</b><small>{MON3[d.getUTCMonth()]}</small></span>
+        <span className="mid"><b>{x.title}</b><small>{cap(whenText(x.daysLeft))}{x.years ? ` · ${x.daysLeft === 0 ? 'исполняется' : 'исполнится'} ${x.years}` : ''}</small></span></button></li>; })}</ul>}
       {sheet?.kind === 'archive' && <NotesArchive items={archive} today={today} onChanged={() => setV(x => x + 1)} />}
     </Sheet>
   </div>;
