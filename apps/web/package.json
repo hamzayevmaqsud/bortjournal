@@ -1,6 +1,6 @@
 {
   "name": "@bortjournal/web",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "description": "Фронт Бортжурнала: React + Vite, телефон в первую очередь",
