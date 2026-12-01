@@ -147,8 +147,25 @@ export async function foodInsights(db: Tx, userId: string, ctx: { today: string;
       out.push({ key: 'gaps', icon: 'camera', tone: 'info', impact: 15, title: `Записи есть в ${n} из ${ofDays(period.length)}`,
         tip: 'Фото тарелки — пять секунд. Чем полнее записи, тем точнее советы', why: 'Пропуски прячут привычки' });
     }
+    const aFat = avg(rows.map(r => r.x.fat));
+    if (N.fat && aFat > N.fat * 1.15) {
+      const top = topBy(e, set, m => m.fat).top[0];
+      out.push({ key: 'fat', icon: 'drop', tone: aFat > N.fat * 1.35 ? 'bad' : 'warn', impact: 28 + (aFat / N.fat - 1) * 80,
+        title: `Жиров в среднем ${fmt(aFat)} г из ${fmt(N.fat)}`, tip: top ? `Больше всего жира даёт «${top.name}» — порция поменьше или вариант постнее` : 'Масло — ложкой, а не на глаз; соусы и сыр — реже',
+        why: 'Жир — самый калорийный: 9 ккал на грамм' });
+    }
+    // сильные стороны: в рекомендациях — чтобы было видно, что уже получается (ниже по важности)
+    const okK = consistency.kcal / n;
+    if (okK < 0.5 && aK >= N.kcal * 0.8 && aK <= N.kcal * 1.1) {
+      const over = rows.filter(r => kcalLevel(r.x.kcal, N.kcal) === 'bad' || kcalLevel(r.x.kcal, N.kcal) === 'warn').length;
+      out.push({ key: 'kcal-swing', icon: 'repeat', tone: 'warn', impact: 30 + (0.5 - okK) * 60, title: `В норме калорий только ${consistency.kcal} из ${ofDays(n)}`,
+        tip: over > n - consistency.kcal - over ? 'Чаще перебор: заранее реши ужин, не доедай «чтобы не пропало»' : 'Чаще недобор: держи под рукой перекус с белком',
+        why: 'В среднем норма, но дни скачут — ровные дни легче даются' });
+    } else if (okK >= 0.6) out.push({ key: 'kcal-ok', icon: 'check', tone: 'good', impact: 12, title: `Калории в норме ${consistency.kcal} из ${ofDays(n)}`, tip: 'Хороший ритм — продолжай в том же духе', why: '' });
+    if (N.protein && aP >= N.protein * 0.9) out.push({ key: 'protein-ok', icon: 'target', tone: 'good', impact: 11, title: `Белок добран: в среднем ${fmt(aP)} из ${fmt(N.protein)} г`, tip: 'Держи белковый продукт в каждом приёме — и так останется', why: '' });
+    if (aF >= N.fiber * 0.9) out.push({ key: 'fiber-ok', icon: 'leaf', tone: 'good', impact: 10, title: `Клетчатки хватает: ${f1(aF)} г в среднем`, tip: 'Овощи и крупы делают своё дело', why: '' });
     if (streak >= 3) out.push({ key: 'streak', icon: 'medal', tone: 'good', impact: 18 + streak, title: `${days(streak)} подряд в норме калорий`, tip: 'Так держать — ровные дни важнее идеальных', why: '' });
-    if (!out.some(a => a.tone === 'bad' || a.tone === 'warn')) out.push({ key: 'ok', icon: 'check', tone: 'good', impact: 10, title: 'Постоянных перекосов не видно', tip: 'Калории, белок и остальное в среднем близко к норме', why: '' });
+    if (!out.some(a => a.tone !== 'info')) out.push({ key: 'ok', icon: 'check', tone: 'good', impact: 10, title: 'Постоянных перекосов не видно', tip: 'Калории, белок и остальное в среднем близко к норме', why: '' });
   }
   const advice = out.sort((a, b) => b.impact - a.impact).slice(0, 5).map(a => ({ ...a, impact: Math.round(a.impact) }));
   return { from, to: last, today: t, norms: N, logged: n, advice, consistency, best, weeks };
