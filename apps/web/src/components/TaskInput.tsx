@@ -3,13 +3,19 @@
  * под полем чип «↻ каждый пн · первая 30 ноя» или «→ завтра · 19:00» — видно, что поймётся, ещё до Enter.
  * Повтор (Pro) — тост «Повтор: каждый понедельник, первая — 30 ноября» с «Показать»;
  * такой повтор уже есть — не плодим дубль молча, а спрашиваем «Объединить?».
+ * Помощник: вставленный или набранный список — «Похоже на список покупок — создать?» (локально, сразу); после добавления ИИ
+ * проверяет текст и предлагает одну поправку строкой «Да / Оставить как есть» (опечатка, длительность, «это скорее заметка»).
+ * Микрофон в поле — надиктовать задачу.
  */
-import { useEffect, useRef, useState } from 'react';
-import { addDays, parseDay, parseWhen, repeatHits, type RepeatRule } from '@bortjournal/core';
-import { api, ApiError } from '../lib/api';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { addDays, detectList, normText, parseDay, parseWhen, repeatHits, type RepeatRule, type Suggestion } from '@bortjournal/core';
+import { api, ApiError, type TaskFull } from '../lib/api';
+import { items, review, runAction, worthReview } from '../lib/assist';
 import { MONG } from '../lib/format';
 import { buzz } from '../lib/motion';
+import { SuggestLine } from './Assist';
 import { Icon } from './Icon';
+import { appendText, MicButton } from './Mic';
 import { useToast } from './Toasts';
 
 interface Series { id: string; title: string; time: string | null; prio: boolean; note: string | null; goalId: string | null; rule: RepeatRule; startOn: string; text: string }
@@ -55,6 +61,50 @@ export function TaskInput({ day, today, pro, onPro, onAdded, onMore, onShow, wid
   const loadSeries = () => loading.current ??= api<{ items: Series[] }>('/api/plans/series').then(r => { setSeries(r.items); return r.items; }, () => { loading.current = null; return []; });
 
   const t = title.trim(), w = t ? parseWhen(t, today) : null;
+  // список (вставили столбик или «купить молоко, яйца, лаваш») — предложить задачу с подзадачами; «Оставить как есть» — до новой правки
+  const [noList, setNoList] = useState(''), list = useMemo(() => t && t !== noList ? detectList(t) : null, [t, noList]);
+  // проверка ИИ после добавления: одна поправка к только что созданной задаче
+  const [after, setAfter] = useState<{ task: TaskFull; s: Suggestion } | null>(null), [applying, setApplying] = useState(false);
+  const changed = (task: { title: string; day: string | null }) => onAdded({ title: task.title, day: task.day, series: true }); // series — просто «обнови список»
+  const check = (text: string, task: TaskFull) => {
+    if (!worthReview(text) || !task?.id) return;
+    void review(text, 'task').then(r => {
+      const s = (r.suggestions ?? []).find(x => !(x.kind === 'when' && x.day === task.day && (x.time ?? null) === (task.time?.slice(0, 5) ?? null))
+        && !(x.kind === 'title' && normText(x.title) === normText(task.title)) && !(x.kind === 'minutes' && x.minutes === task.minutes));
+      if (s) setAfter({ task, s });
+    });
+  };
+  const applyAfter = async () => {
+    if (!after) return;
+    const { task: c, s } = after, put = (x: Partial<TaskFull>) => api(`/api/plans/tasks/${c.id}`, { method: 'PUT', body: { title: c.title, day: c.day, time: c.time, prio: c.prio, note: c.note ?? '', minutes: c.minutes ?? null, ...x } });
+    if (s.kind === 'repeat' && !pro) { onPro('Цели и повторы'); return; }
+    setApplying(true);
+    try {
+      if (s.kind === 'title') await put({ title: s.title });
+      else if (s.kind === 'when') await put({ title: s.title, day: s.day ?? c.day, time: s.time });
+      else if (s.kind === 'minutes') await put({ title: s.title, minutes: s.minutes });
+      else if (s.kind === 'list') { await put({ title: s.title }); for (const x of s.items) await api('/api/plans/tasks', { method: 'POST', body: { title: x, parentId: c.id } }); }
+      else if (s.kind === 'repeat') { await api('/api/plans/series', { method: 'POST', body: { title: s.title, time: s.time, rule: s.rule, startOn: c.day && c.day > today ? c.day : today } }); await api(`/api/plans/tasks/${c.id}`, { method: 'DELETE' }); }
+      else { for (const a of s.kind === 'as' ? [s.action] : s.actions) await runAction(a, today); await api(`/api/plans/tasks/${c.id}`, { method: 'DELETE' }); }
+      toast('Готово — поправил'); setAfter(null); changed(c);
+    } catch (e) { toast(errText(e), { err: true }); } finally { setApplying(false); }
+  };
+  const makeList = async () => {
+    if (!list || busy) return;
+    setBusy(true);
+    try {
+      await runAction({ type: 'task', title: list.title, day, time: null, minutes: null, note: null, subtasks: list.items, repeat: null }, today);
+      toast(`«${list.title}» — ${items(list.items.length)}`); done(); onAdded({ title: list.title, day, series: false });
+    } catch (e) { toast(errText(e), { err: true }); } finally { setBusy(false); }
+  };
+  // вставка столбика в однострочное поле: строки не слипаются, а идут через «; » — список узнаётся
+  const onPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const raw = e.clipboardData.getData('text'); if (!raw.trim().includes('\n')) return;
+    e.preventDefault();
+    const lines = raw.split(/\r?\n/).map(x => x.trim()).filter(Boolean).join('; ');
+    const el = e.currentTarget, a = el.selectionStart ?? title.length, b = el.selectionEnd ?? title.length;
+    setTitle(title.slice(0, a) + lines + title.slice(b));
+  };
   const start = w?.repeat ? (w.day && w.day > today ? w.day : day && day > today ? day : today) : today;
   const first = w?.repeat ? firstRepeat(w.repeat, start) : null;
   const dup = w?.repeat && series ? series.find(s => same(s.title, w.title)) ?? null : null;
@@ -92,7 +142,8 @@ export function TaskInput({ day, today, pro, onPro, onAdded, onMore, onShow, wid
         if (merge === undefined && twin) { setAsk(twin); return; }
         await makeSeries(merge ?? null); return;
       }
-      await api('/api/plans/tasks', { method: 'POST', body: { title: w.title, day: to, time: w.time } });
+      const made = await api<TaskFull>('/api/plans/tasks', { method: 'POST', body: { title: w.title, day: to, time: w.time } });
+      setAfter(null); check(t, made);
       if (to !== day) toast(to ? `«${w.title}» → ${dayWord(to, today)}${w.time ? `, ${w.time}` : ''}` : `«${w.title}» — без даты`, to && onShow ? { undo: () => onShow(to), undoLabel: 'Показать' } : undefined);
       done(); onAdded({ title: w.title, day: to, series: false });
     } catch (e) { toast(errText(e), { err: true }); } finally { setBusy(false); }
@@ -100,12 +151,14 @@ export function TaskInput({ day, today, pro, onPro, onAdded, onMore, onShow, wid
 
   return <div className="ti">
     <form className="task-add" data-tour={tour} onSubmit={e => { e.preventDefault(); void submit(); }}>
-      <input className="in" value={title} onChange={e => setTitle(e.target.value)} placeholder="Задача… например, «зарядка каждый день в 7»" aria-label="Новая задача"
+      <input className="in" value={title} onChange={e => setTitle(e.target.value)} onPaste={onPaste} placeholder="Задача… например, «зарядка каждый день в 7»" aria-label="Новая задача"
         aria-describedby={chip ? 'ti-chip' : undefined} enterKeyHint="done" maxLength={200} />
+      <MicButton context="task" label="Надиктовать задачу" onText={x => setTitle(cur => appendText(cur, x))} />
       {onMore && <button type="button" className="more-btn" onClick={onMore} aria-label={moreLabel} title={moreLabel}>•••</button>}
       <button className="primary" disabled={!t || busy} aria-label="Добавить"><Icon name="plus" />{wideBtn && 'Добавить'}</button>
     </form>
-    {chip && !ask && <p id="ti-chip" className={`ti-chip ${w?.repeat ? 'rep' : ''}`} aria-live="polite">{chip}{dup && <em> · такой повтор уже есть</em>}</p>}
+    {list && !ask && <SuggestLine s={{ kind: 'list', ...list }} today={today} busy={busy} onYes={() => void makeList()} onNo={() => setNoList(t)} />}
+    {chip && !ask && !list && <p id="ti-chip" className={`ti-chip ${w?.repeat ? 'rep' : ''}`} aria-live="polite">{chip}{dup && <em> · такой повтор уже есть</em>}</p>}
     {ask && <div className="ti-ask" role="alert">
       <span>«{ask.title}» уже повторяется: {repeatWords(ask.rule, ask.startOn, false)}{ask.time ? ` в ${ask.time.slice(0, 5)}` : ''}. Объединить?</span>
       <span className="ti-ask-b">
@@ -113,5 +166,6 @@ export function TaskInput({ day, today, pro, onPro, onAdded, onMore, onShow, wid
         <button type="button" className="link-btn" disabled={busy} onClick={() => void submit(null)}>Отдельный</button>
       </span>
     </div>}
+    {after && !t && <SuggestLine s={after.s} today={today} busy={applying} onYes={() => void applyAfter()} onNo={() => setAfter(null)} />}
   </div>;
 }

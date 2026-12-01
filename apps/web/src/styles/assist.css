@@ -1,0 +1,77 @@
+/* Помощник ввода: микрофон у поля, строка-предложение «Да / Оставить как есть», карточка «Скажи — Lumi запишет» */
+
+/* микрофон у поля */
+.mic-btn{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;color:var(--text-2);background:none;transition:background .2s,color .2s,transform .2s var(--spring)}
+.mic-btn .ic{width:19px;height:19px}
+.mic-btn:hover{background:var(--track);color:var(--orange-ink)}
+.mic-btn:active{transform:scale(.92)}
+.mic-btn .spin{width:18px;height:18px;border-width:2.5px;border-color:var(--line-2);border-top-color:var(--orange)}
+.mic-rec{flex:none;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 4px 0 10px;border-radius:999px;background:color-mix(in srgb,var(--bad) 14%,var(--field));color:var(--text);font:700 13px var(--sans)}
+.mic-dot{width:9px;height:9px;border-radius:50%;background:var(--bad);animation:mic-blink 1.2s ease-in-out infinite}
+.mic-t{font-variant-numeric:tabular-nums;min-width:32px}
+.mic-stop{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:999px;background:var(--fill-bad);color:#fff;font:700 12.5px var(--sans)}
+.mic-stop span{width:8px;height:8px;border-radius:2px;background:#fff}
+.mic-x{width:28px;height:28px;border-radius:50%;color:var(--text-2);font-size:18px;line-height:1}
+.mic-x:hover{background:var(--track)}
+@keyframes mic-blink{50%{opacity:.25}}
+/* поле с микрофоном: кнопка поверх правого края */
+.with-mic{position:relative;display:block}
+.with-mic>.in,.with-mic>textarea{padding-right:48px;width:100%}
+.with-mic>.mic-btn,.with-mic>.mic-rec{position:absolute;right:6px;top:6px}
+.with-mic>.mic-rec{right:4px;z-index:1}
+.sticky-edit.with-mic>.mic-btn{top:8px;right:8px;background:color-mix(in srgb,#fff 45%,transparent)}
+
+/* строка-предложение */
+.as-review{display:flex;flex-direction:column;gap:6px}
+.as-line{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;padding:9px 10px 9px 12px;border-radius:var(--r2);background:var(--orange-soft);color:var(--text);font-size:13.5px;line-height:1.4;animation:as-in .25s var(--spring)}
+.as-t{display:flex;gap:7px;align-items:flex-start;min-width:0;flex:1 1 220px;overflow-wrap:anywhere}
+.as-t .ic{flex:none;width:15px;height:15px;margin-top:2px;color:var(--orange-ink)}
+.as-b{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.as-line .btn-accent{--btn:var(--fill-orange);--btn-fg:#fff;min-width:48px;justify-content:center}
+.as-line .btn-accent .spin{width:14px;height:14px;border-width:2px}
+.as-check{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;background:var(--field);border:1.5px solid var(--line-2);color:var(--text-2);font:700 12.5px var(--sans)}
+.as-check:hover{color:var(--orange-ink);border-color:var(--orange)}
+.as-check .spin{width:13px;height:13px;border-width:2px;border-color:var(--line-2);border-top-color:var(--orange)}
+.as-note{color:var(--text-2);font-size:12.5px;padding:0 4px}
+@keyframes as-in{from{opacity:0;transform:translateY(-4px)}}
+
+/* «Скажи — Lumi запишет» */
+.assist .voice-btn.rec{gap:12px}
+.assist .voice-btn.rec .as-b{justify-content:center}
+.assist .btn-light{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 18px;border-radius:999px;background:#fff;color:var(--fill-bad);font:800 14px var(--sans)}
+.assist .btn-light .ic{width:16px;height:16px;stroke-width:2.6}
+.assist .link-btn.light{color:#fff;opacity:.9}
+.ac-heard{margin:0;font-size:14px;line-height:1.45;color:var(--text)}
+.ac-heard small{display:block;color:var(--text-3);font-size:12px;margin-bottom:2px}
+.ac-card{display:flex;flex-direction:column;gap:12px}
+.ac-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ac-row{display:flex;gap:10px;align-items:flex-start;padding:10px 8px 10px 10px;border-radius:var(--r2);background:var(--field);border:1px solid var(--line);animation:as-in .25s var(--spring) both}
+.ac-row:nth-child(2){animation-delay:.04s}.ac-row:nth-child(3){animation-delay:.08s}.ac-row:nth-child(4){animation-delay:.12s}.ac-row:nth-child(n+5){animation-delay:.16s}
+.ac-row.ok{opacity:.75;border-color:color-mix(in srgb,var(--money) 40%,transparent)}
+.ac-row.err{border-color:var(--bad)}
+.ac-row.busy{opacity:.6}
+.ac-row>.chip-ic{flex:none;margin-top:2px}
+.ac-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.ac-h{font:800 13.5px var(--sans)}
+.ac-h small{font-weight:600;color:var(--text-2)}
+.ac-done{color:var(--text-2);font-size:12.5px}
+.ac-f{border:0;margin:0;padding:0;min-width:0;display:flex;flex-direction:column;gap:6px}
+.ac-f .in{padding:9px 11px;font-size:14px}
+.ac-f .in.sm{padding:7px 9px;font-size:13.5px;min-width:0}
+.ac-two{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ac-two>*{flex:1 1 120px;min-width:0}
+.ac-g{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--text-2);flex:0 1 auto}
+.ac-g .in{width:84px}
+.ac-fixed{font-size:13.5px;color:var(--text);align-self:center}
+.ac-items,.ac-subs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.ac-items li{display:grid;grid-template-columns:1fr auto auto;gap:4px 6px;align-items:center}
+.ac-items li .ac-k{grid-column:1/-1;color:var(--text-3);font-size:12px;font-variant-numeric:tabular-nums}
+.ac-items li:has(.ac-x){grid-template-columns:1fr auto auto}
+.ac-subs li{display:flex;gap:4px;align-items:center}
+.ac-subs li .in{flex:1}
+.ac-x{flex:none;width:30px;height:30px;border-radius:50%;color:var(--text-3);font-size:20px;line-height:1}
+.ac-x.sm{width:26px;height:26px;font-size:17px}
+.ac-x:hover{background:var(--track);color:var(--bad)}
+.ac-card .row-btns .primary .spin{margin:0 auto}
+
+@media (prefers-reduced-motion:reduce){.mic-dot,.as-line,.ac-row{animation:none}.mic-btn,.as-line{transition:none}}

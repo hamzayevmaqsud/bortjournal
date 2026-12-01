@@ -8,7 +8,10 @@ import { api, ApiError, type Habit, type ImportantDate, type Note } from '../lib
 import { MONG } from '../lib/format';
 import { g } from '../lib/gender';
 import { buzz } from '../lib/motion';
+import { localDay, runAction, type AssistAction, type Suggestion } from '../lib/assist';
+import { Review } from './Assist';
 import { MinutesField } from './Forms';
+import { appendText, MicButton } from './Mic';
 import { HabitMark } from './Habits';
 import { Icon } from './Icon';
 import { useToast } from './Toasts';
@@ -36,6 +39,14 @@ function useRun(onDone: () => void) {
   };
   return { busy, run };
 }
+
+/** «это скорее …» / «тут несколько записей» / «список» / «повтор» / «когда» — записать действиями помощника и закрыть форму */
+const actionsOf = (s: Suggestion): AssistAction[] => s.kind === 'as' ? [s.action] : s.kind === 'many' ? s.actions
+  : s.kind === 'list' ? [{ type: 'task', title: s.title, day: null, time: null, minutes: null, note: null, subtasks: s.items, repeat: null }]
+  : s.kind === 'repeat' ? [{ type: 'task', title: s.title, day: null, time: s.time, minutes: null, note: null, subtasks: [], repeat: s.rule }]
+  : s.kind === 'when' ? [{ type: 'task', title: s.title, day: s.day ?? localDay(), time: s.time, minutes: null, note: null, subtasks: [], repeat: null }]
+  : s.kind === 'minutes' ? [{ type: 'task', title: s.title, day: null, time: null, minutes: s.minutes, note: null, subtasks: [], repeat: null }] : [];
+const runAll = (s: Suggestion) => async () => { for (const a of actionsOf(s)) await runAction(a, localDay()); };
 
 const WD = [[1, 'пн'], [2, 'вт'], [3, 'ср'], [4, 'чт'], [5, 'пт'], [6, 'сб'], [0, 'вс']] as const;
 export const HABIT_COLORS: Array<[string, string]> = [['orange', 'Терракота'], ['quiz', 'Горчица'], ['gym', 'Хвоя'], ['money', 'Изумруд'], ['steps', 'Бирюза'], ['water', 'Синий'], ['study', 'Графит'], ['books', 'Орех']];
@@ -67,9 +78,17 @@ export function HabitForm({ habit, today, onDone }: { habit?: Habit; today: stri
     else if (photo === null && habit?.photo) await api(`/api/habits/${h.id}/photo`, { method: 'DELETE' });
   }, habit ? 'Привычка сохранена' : `Привычка «${v.title.trim()}» — ${g('начал', 'начала')}!`);
   const all = days.length === 7, wk = days.length === 5 && [1, 2, 3, 4, 5].every(d => days.includes(d));
+  const apply = (s: Suggestion) => {
+    if (s.kind === 'title') setV(x => ({ ...x, title: s.title.slice(0, 60) }));
+    else if (s.kind === 'as' && s.action.type === 'habit') { const a = s.action; setV(x => ({ ...x, title: a.title.slice(0, 60), minutes: a.minutes ? String(a.minutes) : x.minutes })); setDays(a.days); }
+    else return run(runAll(s), 'Записано');
+  };
   return <form className="form" onSubmit={e => { e.preventDefault(); if (days.length) save(); }}>
-    <label className="fld"><span>Название</span><input className="in" required maxLength={60} autoComplete="off" autoFocus={!habit} placeholder="Например: зарядка 10 минут" value={v.title} onChange={set('title')} /></label>
-    <label className="fld"><span>Описание <small>по желанию</small></span><textarea className="in" rows={2} maxLength={500} placeholder="Зачем и как именно" value={v.note} onChange={set('note')} /></label>
+    <label className="fld"><span>Название</span><span className="with-mic"><input className="in" required maxLength={60} autoComplete="off" autoFocus={!habit} placeholder="Например: зарядка 10 минут" value={v.title} onChange={set('title')} />
+      <MicButton context="habit" label="Надиктовать название" onText={t => setV(x => ({ ...x, title: appendText(x.title, t).slice(0, 60) }))} /></span></label>
+    {!habit && <Review text={v.title} context="habit" today={today} onApply={apply} />}
+    <label className="fld"><span>Описание <small>по желанию</small></span><span className="with-mic"><textarea className="in" rows={2} maxLength={500} placeholder="Зачем и как именно" value={v.note} onChange={set('note')} />
+      <MicButton context="habit" label="Надиктовать описание" onText={t => setV(x => ({ ...x, note: appendText(x.note, t, true).slice(0, 500) }))} /></span></label>
     <div className="fld"><span>Дни недели</span>
       <div className="chips">
         <button type="button" className={`chip ${all ? 'on' : ''}`} aria-pressed={all} onClick={() => setDays([0, 1, 2, 3, 4, 5, 6])}>Каждый день</button>
@@ -113,10 +132,13 @@ export function NoteForm({ note, today, onDone }: { note?: Note; today: string; 
   const from = note?.day ?? today;
   const QUICK: Array<[string, string]> = [['', 'Без срока'], [today, 'Только сегодня'], [addDays(today, 1), 'До завтра'], [addDays(today, 6), 'Неделю']];
   const body = { text, color, until: until || null };
+  const apply = (s: Suggestion) => s.kind === 'title' ? setText(s.title) : run(runAll(s), 'Записано');
   return <form className="form" onSubmit={e => { e.preventDefault(); run(() => note ? api(`/api/plans/notes/${note.id}`, { method: 'PUT', body }) : api('/api/plans/notes', { method: 'POST', body: { ...body, day: today } }), note ? 'Заметка сохранена' : 'Заметка приклеена'); }}>
-    <div className={`sticky sticky-edit c-${color}`}>
+    <div className={`sticky sticky-edit with-mic c-${color}`}>
       <textarea className="sticky-in" required autoFocus={!note} rows={5} maxLength={4000} value={text} onChange={e => setText(e.target.value)} placeholder="Что не забыть…" aria-label="Текст заметки" />
+      <MicButton context="note" label="Надиктовать заметку" onText={t => setText(x => appendText(x, t, true))} />
     </div>
+    {!note && <Review text={text} context="note" today={today} onApply={apply} />}
     <div className="fld"><span>Цвет бумаги</span><div className="sw-row" role="radiogroup" aria-label="Цвет заметки">{NOTE_COLORS.map(([k, n]) => <button type="button" key={k} role="radio" aria-checked={color === k} aria-label={n} title={n}
       className={`sw sw-paper c-${k} ${color === k ? 'on' : ''}`} onClick={() => setColor(k)} />)}</div></div>
     <div className="fld"><span>Висит до</span>
@@ -152,8 +174,15 @@ export function DateForm({ date, today, onDone }: { date?: ImportantDate; today:
   const { busy, run } = useRun(onDone);
   const max = new Date(Date.UTC(2024, +v.month, 0)).getUTCDate();
   const body = { title: v.title, day: Number(v.day), month: Number(v.month), year: v.year ? Number(v.year) : null };
+  const apply = (s: Suggestion) => {
+    if (s.kind === 'title') setV(x => ({ ...x, title: s.title.slice(0, 120) }));
+    else if (s.kind === 'as' && s.action.type === 'date') { const a = s.action; setV(x => ({ ...x, title: a.title.slice(0, 120), day: String(a.day), month: String(a.month), year: a.year ? String(a.year) : x.year })); }
+    else return run(runAll(s), 'Записано');
+  };
   return <form className="form" onSubmit={e => { e.preventDefault(); run(() => date ? api(`/api/plans/dates/${date.id}`, { method: 'PUT', body }) : api('/api/plans/dates', { method: 'POST', body }), date ? 'Сохранено' : `Запомнил${g('', 'а')}: ${v.title.trim()} — ${v.day} ${MONG[+v.month - 1]}`); }}>
-    <label className="fld"><span>Что за дата</span><input className="in" required maxLength={120} autoComplete="off" autoFocus={!date} placeholder="День рождения дочки" value={v.title} onChange={e => setV(x => ({ ...x, title: e.target.value }))} /></label>
+    <label className="fld"><span>Что за дата</span><span className="with-mic"><input className="in" required maxLength={120} autoComplete="off" autoFocus={!date} placeholder="День рождения дочки 2 октября" value={v.title} onChange={e => setV(x => ({ ...x, title: e.target.value }))} />
+      <MicButton context="date" label="Надиктовать дату" onText={t => setV(x => ({ ...x, title: appendText(x.title, t).slice(0, 120) }))} /></span></label>
+    {!date && <Review text={v.title} context="date" today={today} onApply={apply} />}
     <div className="grid3f">
       <label className="fld"><span>Число</span><select className="in" value={Math.min(+v.day, max)} onChange={e => setV(x => ({ ...x, day: e.target.value }))}>{Array.from({ length: max }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></label>
       <label className="fld"><span>Месяц</span><select className="in" value={v.month} onChange={e => setV(x => ({ ...x, month: e.target.value, day: String(Math.min(+x.day, new Date(Date.UTC(2024, +e.target.value, 0)).getUTCDate())) }))}>{MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select></label>

@@ -161,9 +161,9 @@ export async function assistRoutes(app: FastifyInstance, { db }: { db: DB }) {
     const [u] = await db.select({ tz: users.tzOffset }).from(users).where(eq(users.id, userId));
     const ln = localNow(u?.tz ?? 0), target = isDay(b.day) && b.day >= addDays(ln.day, -30) && b.day <= addDays(ln.day, 1) ? b.day : ln.day;
     const now: AssistNow = { day: ln.day, hm: ln.hm, target };
-    const local = (message?: string) => {
+    const local = (message?: string, reason?: 'consent' | 'limit') => {
       const actions = mode === 'dictate' ? [] : localActions(text, now.day);
-      return { heard: text.trim(), actions, suggestions: mode === 'review' ? suggestLocal(text, now.day, context) : [], via: 'local' as const, ...(message ? { message } : {}) };
+      return { heard: text.trim(), actions, suggestions: mode === 'review' ? suggestLocal(text, now.day, context) : [], via: 'local' as const, ...(message ? { message } : {}), ...(reason ? { reason } : {}) };
     };
 
     // без ключа ИИ: голос не разобрать, текст — своими силами
@@ -173,7 +173,7 @@ export async function assistRoutes(app: FastifyInstance, { db }: { db: DB }) {
     }
     // проверка набранного — фоновая: без согласия и сверх лимита не мешаем, только локально
     try { await takeAi(db, userId, 'assist'); }
-    catch (e) { if (mode === 'review' && (e instanceof ConsentError || (e instanceof HttpError && e.status === 429))) return local(e.message); throw e; }
+    catch (e) { if (mode === 'review' && (e instanceof ConsentError || (e instanceof HttpError && e.status === 429))) return local(e.message, e instanceof ConsentError ? 'consent' : 'limit'); throw e; }
 
     if (mode === 'dictate') {
       if (!audio) return { heard: text.trim() };
