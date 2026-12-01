@@ -25,6 +25,38 @@ async function telegram(text: string) {
   await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(10000), body: JSON.stringify({ chat_id: chat, text: text.slice(0, 4000), disable_web_page_preview: true }) }).catch(() => {});
 }
 
+/**
+ * Активация: записи в ≥3 разных днях за первые 7 дней после регистрации (дни 0–6 по местному дню человека).
+ * Запись — любое событие модуля (events), отметка привычки, шаги или вес, настроение или заметка дня.
+ * Когорты — по неделе регистрации (с понедельника): зарегистрировались → активировались → вернулись на 7-й и 30-й день
+ * (заходил в этот день или позже; считаем только тех, кто с нами уже столько дней — of) → купили Pro (web, Apple, Google).
+ * activated — все, кто уже набрал 3 дня; activatedDone из activatedOf — только у кого первые 7 дней прошли (честная доля).
+ * today — «сегодня» админки (по умолчанию по Москве/Баку, как у воронки), weeks — сколько последних недель.
+ */
+export const ACTIVATION_DAYS = 3, ACTIVATION_WINDOW = 7;
+export type Cohort = { week: string; signups: number; activated: number; activatedOf: number; activatedDone: number; d7: number; d7of: number; d30: number; d30of: number; pro: number };
+export async function activationCohorts(db: DB, { today, weeks = 12 }: { today?: string; weeks?: number } = {}): Promise<Cohort[]> {
+  const T = today ? sql`${today}::date` : sql`(now() + make_interval(mins => 240))::date`;
+  return (await db.execute<Cohort>(sql`
+    with cur as (select ${T} as today),
+    u as (select id, (created_at + make_interval(mins => tz_offset))::date as d0 from users where demo_until is null),
+    rec as (select user_id, day from events union select user_id, day from habit_checks union select user_id, day from body_days
+      union select user_id, day from day_journal where mood is not null or coalesce(note, '') <> ''),
+    act as (select u.id from u join rec r on r.user_id = u.id and r.day between u.d0 and u.d0 + ${ACTIVATION_WINDOW - 1}::int
+      group by u.id having count(distinct r.day) >= ${ACTIVATION_DAYS}::int)
+    select to_char(date_trunc('week', u.d0), 'YYYY-MM-DD') as week, count(*)::int as signups,
+      count(*) filter (where u.id in (select id from act))::int as activated,
+      count(*) filter (where u.d0 <= (select today from cur) - ${ACTIVATION_WINDOW}::int)::int as "activatedOf",
+      count(*) filter (where u.d0 <= (select today from cur) - ${ACTIVATION_WINDOW}::int and u.id in (select id from act))::int as "activatedDone",
+      count(*) filter (where u.d0 <= (select today from cur) - 7 and exists (select 1 from user_visits v where v.user_id = u.id and v.day >= u.d0 + 7))::int as d7,
+      count(*) filter (where u.d0 <= (select today from cur) - 7)::int as d7of,
+      count(*) filter (where u.d0 <= (select today from cur) - 30 and exists (select 1 from user_visits v where v.user_id = u.id and v.day >= u.d0 + 30))::int as d30,
+      count(*) filter (where u.d0 <= (select today from cur) - 30)::int as d30of,
+      count(*) filter (where exists (select 1 from entitlements e where e.user_id = u.id and e.module = 'pro' and e.source in ('web', 'apple', 'google')))::int as pro
+    from u where u.d0 > (select today from cur) - ${weeks * 7}::int and u.d0 <= (select today from cur)
+    group by 1 order by 1 desc`)).rows;
+}
+
 export async function adminRoutes(app: FastifyInstance, { db }: { db: DB }) {
   const sent = new Map<string, number[]>();
   app.post('/api/feedback', { preHandler: requireUser }, async (req, reply) => {
@@ -94,6 +126,7 @@ export async function adminRoutes(app: FastifyInstance, { db }: { db: DB }) {
     };
     // воронка беты: зарегистрировался → записал еду → распознавание ИИ → включил уведомления → вернулся через 1, 3, 7 дней.
     // «Вернулся через N дней» — заходил на N-й день после регистрации или позже (по своему местному дню); считаем только тех, кто с нами не меньше N дней
+    const cohorts = await activationCohorts(db, { weeks: 520 });
     const [fu] = (await db.execute<Record<string, number>>(sql`
       with u as (select id, (created_at + make_interval(mins => tz_offset))::date as d0 from users where demo_until is null),
       cur as (select (now() + make_interval(mins => 240))::date as today)
@@ -101,6 +134,7 @@ export async function adminRoutes(app: FastifyInstance, { db }: { db: DB }) {
         count(*) filter (where exists (select 1 from food_meals m where m.user_id = u.id))::int as food,
         count(*) filter (where exists (select 1 from ai_usage a where a.user_id = u.id and a.kind = 'food' and a.count > 0))::int as ai,
         count(*) filter (where exists (select 1 from push_subscriptions p where p.user_id = u.id))::int as push,
+        count(*) filter (where exists (select 1 from telegram_links t where t.user_id = u.id and t.chat_id is not null))::int as telegram,
         count(*) filter (where u.d0 <= (select today from cur) - 1)::int as e1,
         count(*) filter (where u.d0 <= (select today from cur) - 1 and exists (select 1 from user_visits v where v.user_id = u.id and v.day >= u.d0 + 1))::int as r1,
         count(*) filter (where u.d0 <= (select today from cur) - 3)::int as e3,
@@ -113,6 +147,9 @@ export async function adminRoutes(app: FastifyInstance, { db }: { db: DB }) {
       { key: 'food', name: 'Записали еду', n: fu?.food ?? 0, of: fu?.registered ?? 0 },
       { key: 'ai', name: 'Распознали еду ИИ', n: fu?.ai ?? 0, of: fu?.registered ?? 0 },
       { key: 'push', name: 'Включили уведомления', n: fu?.push ?? 0, of: fu?.registered ?? 0 },
+      { key: 'telegram', name: 'Подключили Telegram', n: fu?.telegram ?? 0, of: fu?.registered ?? 0 },
+      // активация — по когортам (всего), «из» — те, у кого первые 7 дней уже прошли
+      { key: 'activated', name: 'Активировались (записи в 3 из первых 7 дней)', n: cohorts.reduce((a, c) => a + c.activatedDone, 0), of: cohorts.reduce((a, c) => a + c.activatedOf, 0) },
       { key: 'r1', name: 'Вернулись на следующий день', n: fu?.r1 ?? 0, of: fu?.e1 ?? 0 },
       { key: 'r3', name: 'Вернулись через 3 дня', n: fu?.r3 ?? 0, of: fu?.e3 ?? 0 },
       { key: 'r7', name: 'Вернулись через неделю', n: fu?.r7 ?? 0, of: fu?.e7 ?? 0 }
@@ -141,7 +178,7 @@ export async function adminRoutes(app: FastifyInstance, { db }: { db: DB }) {
     return {
       totals: { users: people.length, online: seenAfter(nowAgo), active1: seenAfter(dayAgo), active7: seenAfter(weekAgo), active30: seenAfter(monthAgo), demo1: demo?.n ?? 0,
         onboarded: people.filter(p => p.onboarded).length, ai7: people.reduce((a, p) => a + (p.ai7 ?? 0), 0), feedbackNew: fb.filter(f => !f.done).length },
-      retention: { cohort: old.length, back }, funnel, billing, purchases, logins, devices, sections,
+      retention: { cohort: old.length, back }, funnel, cohorts: cohorts.slice(0, 12), billing, purchases, logins, devices, sections,
       people, signups, active, visits, ai, feedback: fb
     };
   });
