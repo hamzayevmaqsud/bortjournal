@@ -20,7 +20,8 @@ export function Sheet({ open, onClose, title, children, tall = false }: { open: 
       else { el.style.transform = `translateY(${v * 105}%)`; el.style.opacity = ''; }
       // закрытый лист прячем совсем: когда поле в открытом листе получает фокус, браузер сдвигает .app,
       // и закрытые листы, стоящие сразу за нижним краем, выглядывали бы снизу
-      el.style.visibility = v >= 0.999 ? 'hidden' : '';
+      // (плюс правило .sheet[aria-hidden=true] в CSS — на случай, когда узел пересоздан и place ещё не вызывался)
+      el.style.visibility = v >= 0.999 ? 'hidden' : 'visible';
     }
     if (scrim.current) scrim.current.style.opacity = String(Math.max(0, 1 - v));
   };
