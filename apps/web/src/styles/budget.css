@@ -1,0 +1,58 @@
+/* ============ бюджет: свои категории, ежемесячные платежи, глаз ============ */
+.budget-page .dayhead .nav.eye.on{color:var(--money);background:color-mix(in srgb,var(--money) 14%,transparent)}
+
+/* значок категории: эмодзи в кружке её цвета */
+.bc-ic{flex:none;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font-size:16px;line-height:1;background:color-mix(in srgb,var(--dot,#A19682) 20%,var(--field));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--dot,#A19682) 45%,transparent)}
+.bc-ic.sm{width:28px;height:28px;font-size:15px;border-radius:9px}
+.m-cat.bc-chip{gap:6px;padding:6px 12px 6px 6px;min-height:36px}
+.m-cat.bc-chip .bc-ic{width:24px;height:24px;font-size:14px;border-radius:8px;box-shadow:none;background:color-mix(in srgb,var(--dot) 18%,transparent)}
+.m-cat.bc-chip.on{box-shadow:inset 0 0 0 1px var(--dot)}
+.m-cat.bc-new{padding:6px 12px;border-style:dashed;color:var(--text-2)}
+.m-cat.bc-new .ic{width:14px;height:14px}
+
+/* редактор категории */
+.bc-edit{gap:14px}
+.bc-preview{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--r2);background:color-mix(in srgb,var(--dot) 12%,var(--field));border:1.5px solid color-mix(in srgb,var(--dot) 40%,transparent)}
+.bc-preview b{flex:1;min-width:0;font:800 18px var(--display);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bc-preview small{color:var(--text-2);font-weight:600;font-size:12px}
+.bc-big{width:46px;height:46px;flex:none;display:grid;place-items:center;font-size:26px;border-radius:14px;background:var(--dot);box-shadow:0 4px 12px color-mix(in srgb,var(--dot) 35%,transparent)}
+.bc-name{display:flex;gap:8px;align-items:center}
+.bc-name .in{flex:1;min-width:0}
+.bc-name .btn-accent{flex:none;height:44px}
+.bc-name .btn-accent[disabled]{opacity:.6}
+.bc-hint{color:var(--text-2);font-size:12px;font-weight:600}
+.bc-icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px}
+.bc-icons button{height:42px;border-radius:12px;font-size:20px;line-height:1;background:var(--field);border:1.5px solid var(--line-2);transition:transform .15s var(--spring),border-color .15s}
+.bc-icons button:active{transform:scale(.9)}
+.bc-icons button.on{border-color:var(--text);background:var(--track)}
+.bc-colors{display:flex;flex-wrap:wrap;gap:8px}
+.bc-colors button{width:34px;height:34px;border-radius:50%;background:var(--dot);border:3px solid var(--card);box-shadow:0 0 0 1.5px var(--line-2);transition:transform .15s var(--spring),box-shadow .15s}
+.bc-colors button.on{box-shadow:0 0 0 2.5px var(--text);transform:scale(1.08)}
+.bc-row-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bc-del{color:var(--bad)}
+
+/* список категорий */
+.bc-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.bc-list.arch{opacity:.7}
+.bc-item{width:100%;display:flex;align-items:center;gap:10px;padding:8px 12px 8px 8px;border-radius:14px;background:var(--field);text-align:left;color:inherit}
+.bc-item b{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bc-item .ic{width:15px;height:15px;color:var(--text-3)}
+.bc-item:hover .ic{color:var(--text)}
+
+/* ежемесячные платежи */
+.rec-card .count b{font-variant-numeric:tabular-nums;color:var(--text)}
+.rec-due,.rec-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.rec-due li{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--money) 10%,var(--field));border:1.5px solid color-mix(in srgb,var(--money) 35%,transparent)}
+.rec-txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.rec-txt b{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rec-txt small{font-size:12px;color:var(--text-2)}
+.rec-ask{font:700 var(--fs-xs) var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--money)}
+.rec-btns{display:flex;gap:6px}
+.rec-yes{display:inline-flex;align-items:center;gap:5px;height:36px;padding:0 14px;border-radius:999px;background:var(--fill-money,#2E6B57);color:#fff;font:800 14px var(--display);transition:transform .15s var(--spring)}
+.rec-yes:active{transform:scale(.94)}
+.rec-yes .ic{width:15px;height:15px}
+.rec-skip{height:36px;padding:0 12px;font-size:13px}
+.rec-item{width:100%;display:flex;align-items:center;gap:10px;padding:8px 12px 8px 8px;border-radius:14px;background:var(--field);text-align:left;color:inherit}
+.rec-list li.ended{opacity:.55}
+.rec-add{align-self:flex-start}
+@media (max-width:520px){.rec-due li .rec-ask{order:3}.rec-due li .rec-btns{order:4;margin-left:auto}.bc-row-btns{grid-template-columns:1fr}}
