@@ -1,17 +1,18 @@
 import { and, asc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { recordEvent, removeEvents } from '../../core/events.js';
-import { bad, dayParam, guard, hmParam, idParam, notFound, uid } from '../../core/http.js';
+import { bad, dayParam, guard, hmParam, idParam, minutesParam, notFound, uid } from '../../core/http.js';
 import type { CalendarItem, DayContext, Nudge } from '../../core/module.js';
 import type { DB, Tx } from '../../db/index.js';
-import { goals, tasks } from './schema.js';
+import { goals, taskSeries, tasks } from './schema.js';
 import { goalRoutes, localToday, skipSeriesDay, syncSeries } from './goals.js';
 import { captureRoutes, leadOf } from './capture.js';
+import { dateNudges, dateRoutes } from './dates.js';
 
 export async function plansToday({ db, userId, day, now }: DayContext) {
   await syncSeries(db, userId, now.day);
   // на «Сегодня» — задачи верхнего уровня; у задачи с подзадачами — сколько их и сколько сделано
-  const ts = await db.select({ id: tasks.id, title: tasks.title, time: tasks.time, done: tasks.done, prio: tasks.prio, seriesId: tasks.seriesId })
+  const ts = await db.select({ id: tasks.id, title: tasks.title, time: tasks.time, minutes: tasks.minutes, done: tasks.done, prio: tasks.prio, seriesId: tasks.seriesId })
     .from(tasks).where(and(eq(tasks.userId, userId), eq(tasks.day, day), isNull(tasks.parentId))).orderBy(asc(tasks.done), sql`${tasks.time} nulls last`, asc(tasks.createdAt), asc(tasks.id));
   const subs = ts.length ? await db.select({ p: tasks.parentId, n: sql<number>`count(*)::int`, d: sql<number>`count(*) filter (where ${tasks.done})::int` })
     .from(tasks).where(and(eq(tasks.userId, userId), inArray(tasks.parentId, ts.map(t => t.id)))).groupBy(tasks.parentId) : [];
@@ -22,10 +23,10 @@ export async function plansToday({ db, userId, day, now }: DayContext) {
 const taskBody = (b: Record<string, unknown>) => {
   const title = String(b.title ?? '').trim().slice(0, 200); if (!title) throw bad('Напиши, что нужно сделать.');
   const day = b.day === null || b.day === '' || b.day === undefined ? null : dayParam(b.day);
-  return { title, day, time: day ? hmParam(b.time) : null, prio: !!b.prio, note: String(b.note ?? '').trim().slice(0, 2000) || null };
+  return { title, day, time: day ? hmParam(b.time) : null, prio: !!b.prio, note: String(b.note ?? '').trim().slice(0, 2000) || null, minutes: minutesParam(b.minutes) };
 };
 const taskEvent = (userId: string, t: typeof tasks.$inferSelect) => ({ userId, module: 'plans' as const, kind: 'task', refId: t.id, day: t.day!, time: t.time, title: t.title, value: t.done ? 1 : 0, unit: 'done' });
-const pub = (t: typeof tasks.$inferSelect) => ({ id: t.id, title: t.title, day: t.day, time: t.time, done: t.done, prio: t.prio, note: t.note, repeat: !!t.seriesId, seriesId: t.seriesId, goalId: t.goalId, parentId: t.parentId });
+const pub = (t: typeof tasks.$inferSelect) => ({ id: t.id, title: t.title, day: t.day, time: t.time, minutes: t.minutes, done: t.done, prio: t.prio, note: t.note, repeat: !!t.seriesId, seriesId: t.seriesId, goalId: t.goalId, parentId: t.parentId });
 const MAX_DEPTH = 5;
 /** подзадачи: день у всей ветки — как у верхней задачи; события дня, напоминания и календарь — только по верхним задачам */
 async function setBranchDay(db: DB | Tx, userId: string, rootId: string, day: string | null) {
@@ -50,6 +51,7 @@ export async function plansRoutes(app: FastifyInstance, { db }: { db: DB }) {
   const preHandler = guard(db, 'base');
   await goalRoutes(app, { db });
   await captureRoutes(app, { db });
+  await dateRoutes(app, { db });
   // цель задачи — только своя; без своей цели поле просто сбрасывается
   const goalOf = async (userId: string, v: unknown) => {
     if (typeof v !== 'string' || !/^[0-9a-f-]{36}$/i.test(v)) return null;
@@ -62,7 +64,10 @@ export async function plansRoutes(app: FastifyInstance, { db }: { db: DB }) {
     await syncSeries(db, uid(req), await localToday(db, uid(req)));
     const rows = await db.select().from(tasks).where(and(eq(tasks.userId, uid(req)), or(and(gte(tasks.day, from), lte(tasks.day, to)), isNull(tasks.day))))
       .orderBy(asc(tasks.day), asc(tasks.done), sql`${tasks.time} nulls last`, asc(tasks.createdAt), asc(tasks.id)); // id — чтобы одинаковое время создания не перемешивало «Без даты»
-    return { items: rows.map(pub) };
+    // у повтора описание живёт в серии: задача без своей заметки показывает заметку серии
+    const sids = [...new Set(rows.filter(t => !t.note && t.seriesId).map(t => t.seriesId!))];
+    const sn = new Map(sids.length ? (await db.select({ id: taskSeries.id, note: taskSeries.note }).from(taskSeries).where(and(eq(taskSeries.userId, uid(req)), inArray(taskSeries.id, sids)))).map(x => [x.id, x.note]) : []);
+    return { items: rows.map(t => pub(!t.note && t.seriesId ? { ...t, note: sn.get(t.seriesId) ?? null } : t)) };
   });
   app.post('/tasks', { preHandler }, async (req, reply) => {
     const b = (req.body ?? {}) as any, userId = uid(req);
@@ -142,12 +147,12 @@ export async function plansRemind({ db, userId, now, settings }: DayContext & { 
   await syncSeries(db, userId, now.day);
   const lead = leadOf(settings);
   const ts = await db.select({ id: tasks.id, title: tasks.title, time: tasks.time }).from(tasks).where(and(eq(tasks.userId, userId), eq(tasks.day, now.day), eq(tasks.done, false), isNull(tasks.parentId)));
-  return ts.filter(t => t.time).map(t => ({ key: `tasks:${t.id}`, kind: 'tasks', title: lead ? `Через ${lead} мин: ${t.title}` : `Задача в ${t.time!.slice(0, 5)}`, body: lead ? `В ${t.time!.slice(0, 5)} — ${t.title}` : t.title, url: '/#plans', at: Math.max(0, hmMin(t.time)! - lead) }));
+  return [...await dateNudges(db, userId, now.day), ...ts.filter(t => t.time).map(t => ({ key: `tasks:${t.id}`, kind: 'tasks', title: lead ? `Через ${lead} мин: ${t.title}` : `Задача в ${t.time!.slice(0, 5)}`, body: lead ? `В ${t.time!.slice(0, 5)} — ${t.title}` : t.title, url: '/#plans', at: Math.max(0, hmMin(t.time)! - lead) }))];
 }
 
-/** задачи с датой — в Google Календарь (со временем — на 30 минут, без времени — на весь день) */
+/** задачи с датой — в Google Календарь (со временем — на свою длительность или 30 минут, без времени — на весь день) */
 export async function plansCalendar(db: Tx, userId: string, from: string, to: string): Promise<CalendarItem[]> {
-  const rows = await db.select({ id: tasks.id, title: tasks.title, day: tasks.day, time: tasks.time, done: tasks.done }).from(tasks)
+  const rows = await db.select({ id: tasks.id, title: tasks.title, day: tasks.day, time: tasks.time, minutes: tasks.minutes, done: tasks.done }).from(tasks)
     .where(and(eq(tasks.userId, userId), gte(tasks.day, from), lte(tasks.day, to), isNull(tasks.parentId)));
-  return rows.map(t => ({ key: `task:${t.id}`, title: t.title, day: t.day!, time: t.time, minutes: 30, done: t.done }));
+  return rows.map(t => ({ key: `task:${t.id}`, title: t.title, day: t.day!, time: t.time, minutes: t.minutes ?? 30, done: t.done }));
 }
